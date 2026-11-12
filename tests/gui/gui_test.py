@@ -417,8 +417,6 @@ def test_api_convert_success_output_flag():
             headers={
                 "Accept": "application/octet-stream",
             },
-            data={
-            },
             files={
                 "args": (
                     None,

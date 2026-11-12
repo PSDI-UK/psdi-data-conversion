@@ -62,7 +62,7 @@ def _init_app():
 
     app_wrapper.add_api(
         "dcs.yaml",
-        strict_validation=True,
+        strict_validation=False,
         validate_responses=True,
         swagger_ui_options=connexion.options.SwaggerUIOptions(
             swagger_ui=True,

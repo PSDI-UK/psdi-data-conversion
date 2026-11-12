@@ -1,6 +1,6 @@
 from http import HTTPStatus
 
-from flask import jsonify, abort, send_file
+from flask import jsonify, abort, send_file, request
 
 from psdi_data_conversion.database import (FormatInfo, FlagInfo, OptionInfo, get_conversion_pathway, get_conversion_quality,
                                            get_converter_info, get_format_info, get_in_format_args,
@@ -58,45 +58,39 @@ def read_converter(converter_id):
 
 def read_converter_formats(converter_id):
 
-    try:
+    converter = get_database().get_converter_info(converter_id)
 
-        converter = get_database().get_converter_info(converter_id)
+    all_formats = get_possible_formats(converter.name)
 
-        all_formats = get_possible_formats(converter.name)
+    input_formats = []
+    output_formats = []
 
-        input_formats = []
-        output_formats = []
+    input_format_names = all_formats[0]
+    output_format_names = all_formats[1]
 
-        input_format_names = all_formats[0]
-        output_format_names = all_formats[1]
+    for format_name in input_format_names:
 
-        for format_name in input_format_names:
+        format_info = get_format_info(format_name)
 
-            format_info = get_format_info(format_name)
-
-            input_formats.append({
-                "id": format_info.uuid,
-                "label": format_info.note
-            })
-
-        for format_name in output_format_names:
-
-            format_info = get_format_info(format_name)
-            # print(f"get_out_format_args = ${get_out_format_args(converter, format_name, None)}")
-            output_formats.append({
-                "id": format_info.uuid,
-                "label": format_info.note
-            })
-
-        return jsonify({
-            "inputFormats": input_formats,
-            "outputFormats": output_formats
+        input_formats.append({
+            "id": format_info.uuid,
+            "label": format_info.note
         })
 
+    for format_name in output_format_names:
 
-    except FileConverterDatabaseException:
+        format_info = get_format_info(format_name)
+        # print(f"get_out_format_args = ${get_out_format_args(converter, format_name, None)}")
+        output_formats.append({
+            "id": format_info.uuid,
+            "label": format_info.note
+        })
 
-        return jsonify({"error": f"Converter {converter_id} was not found"}), HTTPStatus.NOT_FOUND
+    return jsonify({
+        "inputFormats": input_formats,
+        "outputFormats": output_formats
+    })
+
 
 
 def describe_flag(flag: FlagInfo):
@@ -262,45 +256,95 @@ def perform_conversion(converter_id, from_format, to_format, input_file, body, *
     to_args = ""
     to_flags = ""
 
-    for in_flag in in_flags:
-        if (in_flag.flag in body["args"]) or (in_flag.uuid in body["args"]):
-            to_flags += in_flag.flag
+    # Via post data
 
-    for in_option in in_options:
+    if "args" in body:
 
-        arg = None
+        for in_flag in in_flags:
+            if (in_flag.flag in body["args"]) or (in_flag.uuid in body["args"]):
+                to_flags += in_flag.flag
 
-        if in_option.flag in body["args"]:
-            arg = body["args"][in_option.flag]
+        for in_option in in_options:
 
-        if in_option.uuid in body["args"]:
-            arg = body["args"][in_option.uuid]
+            arg = None
 
-        if arg != None and isinstance(arg, str):
-            arg = arg.strip()
-            if arg and "£" not in arg:
-                from_arg_flags += in_option.flag
-                from_args += f"{arg}£"
+            if in_option.flag in body["args"]:
+                arg = body["args"][in_option.flag]
 
-    for out_flag in out_flags:
-        if (out_flag.flag in body["args"]) or (out_flag.uuid in body["args"]):
-            to_flags += out_flag.flag
+            if in_option.uuid in body["args"]:
+                arg = body["args"][in_option.uuid]
 
-    for out_option in out_options:
+            if arg != None and isinstance(arg, str):
+                arg = arg.strip()
+                if arg and "£" not in arg:
+                    from_arg_flags += in_option.flag
+                    from_args += f"{arg}£"
 
-        arg = None
+        for out_flag in out_flags:
+            if (out_flag.flag in body["args"]) or (out_flag.uuid in body["args"]):
+                to_flags += out_flag.flag
 
-        if out_option.flag in body["args"]:
-            arg = body["args"][out_option.flag]
+        for out_option in out_options:
 
-        if out_option.uuid in body["args"]:
-            arg = body["args"][out_option.uuid]
+            arg = None
 
-        if arg != None and isinstance(arg, str):
-            arg = arg.strip()
-            if arg and "£" not in arg:
-                to_arg_flags += out_option.flag
-                to_args += f"{arg}£"
+            if out_option.flag in body["args"]:
+                arg = body["args"][out_option.flag]
+
+            if out_option.uuid in body["args"]:
+                arg = body["args"][out_option.uuid]
+
+            if arg != None and isinstance(arg, str):
+                arg = arg.strip()
+                if arg and "£" not in arg:
+                    to_arg_flags += out_option.flag
+                    to_args += f"{arg}£"
+
+    else:
+
+        # Via query parameters.
+
+        query_parameters = request.args.to_dict()
+
+        for in_flag in in_flags:
+            if (in_flag.flag in query_parameters) or (in_flag.uuid in query_parameters):
+                to_flags += in_flag.flag
+
+        for in_option in in_options:
+
+            arg = None
+
+            if in_option.flag in query_parameters:
+                arg = query_parameters[in_option.flag]
+
+            if in_option.uuid in query_parameters:
+                arg = query_parameters[in_option.uuid]
+
+            if arg != None and isinstance(arg, str):
+                arg = arg.strip()
+                if arg and "£" not in arg:
+                    from_arg_flags += in_option.flag
+                    from_args += f"{arg}£"
+
+        for out_flag in out_flags:
+            if (out_flag.flag in query_parameters) or (out_flag.uuid in query_parameters):
+                to_flags += out_flag.flag
+
+        for out_option in out_options:
+
+            arg = None
+
+            if out_option.flag in query_parameters:
+                arg = query_parameters[out_option.flag]
+
+            if out_option.uuid in query_parameters:
+                arg = query_parameters[out_option.uuid]
+
+            if arg != None and isinstance(arg, str):
+                arg = arg.strip()
+                if arg and "£" not in arg:
+                    to_arg_flags += out_option.flag
+                    to_args += f"{arg}£"
 
     extension = from_format_info.d_alias_exts[from_format_info.id]
 

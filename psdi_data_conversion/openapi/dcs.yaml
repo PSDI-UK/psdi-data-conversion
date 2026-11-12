@@ -131,6 +131,16 @@ paths:
         - $ref: "#/components/parameters/ConverterID"
         - $ref: "#/components/parameters/FromFormat"
         - $ref: "#/components/parameters/ToFormat"
+        - name: args2
+          in: query
+          description: Converter-specific arguments
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: object
+            additionalProperties:
+              type: string
       requestBody:
         content:
           multipart/form-data:
