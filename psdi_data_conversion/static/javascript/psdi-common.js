@@ -108,7 +108,11 @@ function finalizeLoad() {
   // Decrement the load steps and check if all steps are finished. If so, remove the cover
   --loadSteps;
   if (loadSteps <= 0) {
-    $("#cover").hide();
+    const coverEl = document.getElementById("cover");
+    if (coverEl) {
+      coverEl.classList.remove("fading");
+      coverEl.style.display = "none";
+    }
   }
 }
 
@@ -116,80 +120,99 @@ export function addHeaderLinks() {
   // We want to load in the links, but preserve the existing mode toggle button alongside them, so this function
   // handles saving it and re-adding it
 
-  let headerLinksParent = $("#psdi-header .navbar__items--right");
-  let modeToggle = $("#psdi-header .color-mode-toggle");
+  const headerLinksParent = document.querySelector("#psdi-header .navbar__items--right");
+  const modeToggle = document.querySelector("#psdi-header .color-mode-toggle");
 
-  headerLinksParent.load(headerLinksSource,
-    function (_response, status, _xhr) {
-      if (status == "error") {
-        headerLinksParent[0].textContent = "ERROR: Could not load header links";
-      }
-      headerLinksParent[0].appendChild(modeToggle[0]);
-      connectModeToggleButton();
-      finalizeLoad();
-    });
+  fetch(headerLinksSource).then((response) => {
+    if (response.ok)
+      return response.text();
+    console.log(response.statusText);
+    return "ERROR: Could not load header links";
+  }).then((text) => {
+    if (headerLinksParent) {
+      headerLinksParent.innerHTML = text;
+      if (modeToggle)
+        headerLinksParent.appendChild(modeToggle);
+    }
+    connectModeToggleButton();
+    finalizeLoad();
+  });
 }
 
-$(document).ready(function () {
+document.addEventListener("DOMContentLoaded", function () {
 
   // Start fading out the cover over one second as a failsafe in case something goes wrong and it never gets removed
-  $("#cover").fadeOut(1000);
+  const coverEl = document.getElementById("cover");
+  if (coverEl)
+    coverEl.classList.add("fading");
 
   // Count the elements we'll need to load first, to avoid prematurely removing the cover
   // We load an element only if it's a pure stub with no children; otherwise we assume it is intended to be used
   // as-is and not overwritten by a load. If it's intended to be used as a fallback for if we can't load, it can be
   // assigned the "fallback" class to load if possible despite something existing
 
-  const headerStub = $("#psdi-header");
+  const pHeaderStub = document.querySelectorAll("#psdi-header");
   let loadHeader = false;
-  if (headerStub.length > 0 && (headerStub[0].childNodes.length == 0 || headerStub[0].classList.contains("fallback"))) {
+  if (pHeaderStub.length > 0 &&
+    (pHeaderStub[0].childNodes.length == 0 || pHeaderStub[0].classList.contains("fallback"))) {
     loadHeader = true;
     ++loadSteps;
   }
 
-  const footerStub = $("#psdi-footer");
+  const pFooterStub = document.querySelectorAll("#psdi-footer");
   let loadFooter = false;
-  if (footerStub.length > 0 && (footerStub[0].childNodes.length == 0 || footerStub[0].classList.contains("fallback"))) {
+  if (pFooterStub.length > 0 &&
+    (pFooterStub[0].childNodes.length == 0 || pFooterStub[0].classList.contains("fallback"))) {
     loadFooter = true;
     ++loadSteps;
   }
 
   // Load only if the header stub has no children
   if (loadHeader) {
-    $("#psdi-header").load(headerSource,
-      function (_response, status, _xhr) {
-        if (status != "error") {
-          // Check if we should replace the title link by if a value is set, or if the value in the header matches
-          // the original value in the source
-          let titleLinkElement = $("#psdi-header a.navbar__title")[0];
-          if (!useDefaultTitleLink || String(titleLinkElement.href) == ORIG_TITLE_LINK)
-            titleLinkElement.href = titleLinkTarget;
+    fetch(headerSource).then(async (response) => {
+      if (response.ok) {
+        const headerEl = document.getElementById("psdi-header");
+        if (headerEl)
+          headerEl.innerHTML = await response.text();
 
-          // Check if we should replace the title by if a value is set, or if the value in the header matches
-          // the original value in the source
-          let titleElement = $("#psdi-header .navbar__title h5")[0];
-          if (!useDefaultTitle || String(titleElement.textContent) == ORIG_TITLE)
-            titleElement.textContent = title;
-          addHeaderLinks();
-        } else {
-          $("#psdi-header")[0].textContent = "ERROR: Could not load page header";
-          connectModeToggleButton();
-          finalizeLoad();
-        }
-      });
+        // Check if we should replace the title link by if a value is set, or if the value in the header matches
+        // the original value in the source
+        const titleLinkEl = document.querySelector("#psdi-header a.navbar__title");
+        if (titleLinkEl && (!useDefaultTitleLink || String(titleLinkEl.href) == ORIG_TITLE_LINK))
+          titleLinkEl.href = titleLinkTarget;
+
+        // Check if we should replace the title by if a value is set, or if the value in the header matches
+        // the original value in the source
+        const titleEl = document.querySelector("#psdi-header .navbar__title h5");
+        if (titleEl && (!useDefaultTitle || String(titleEl.textContent) == ORIG_TITLE))
+          titleEl.textContent = title;
+        addHeaderLinks();
+      } else {
+        console.log(response.statusText);
+        const headerEl = document.getElementById("psdi-header");
+        if (headerEl)
+          headerEl.textContent = "ERROR: Could not load page header";
+        connectModeToggleButton();
+        finalizeLoad();
+      }
+    });
   } else {
     connectModeToggleButton();
   }
 
   // Load only if the footer stub has no children
   if (loadFooter) {
-    $("#psdi-footer").load(footerSource,
-      function (_response, status, _xhr) {
-        if (status == "error") {
-          $("#psdi-footer")[0].textContent = "ERROR: Could not load page footer";
-        }
-        finalizeLoad();
-      });
+    fetch(footerSource).then((response) => {
+      if (response.ok)
+        return response.text();
+      console.log(response.statusText);
+      return "ERROR: Could not load page footer";
+    }).then((text) => {
+      const footerEl = document.getElementById("psdi-footer");
+      if (footerEl)
+        footerEl.innerHTML = text;
+      finalizeLoad();
+    });
   }
 
   if (loadSteps == 0)
