@@ -2,6 +2,33 @@
 
 This file contains information for people working on developing or maintaining this project, explaining the project structure, procedures used, and other information likely to be useful.
 
+## Table of Contents
+
+- [Git Workflow](#git-workflow)
+- [Release Checklist and Procedure](#release-checklist-and-procedure)
+  - [Approval requirements](#approval-requirements)
+    - [Emergency change](#emergency-change)
+    - [Bugfix or minor change](#bugfix-or-minor-change)
+    - [Major change](#major-change)
+    - [Non-local change](#non-local-change)
+  - [How to publish a release](#how-to-publish-a-release)
+- [Changelog](#changelog)
+- [Editing Advice](#editing-advice)
+  - [Adding File Format Converters](#adding-file-format-converters)
+    - [Python Integration](#python-integration)
+    - [Web App Integration](#web-app-integration)
+  - [Debugging](#debugging)
+  - [Running Unit Tests](#running-unit-tests)
+- [Continuous Integration](#continuous-integration)
+- [Publishing](#publishing)
+  - [Package Setup](#package-setup)
+  - [Initial Publication](#initial-publication)
+  - [Publishing Updates](#publishing-updates)
+  - [Project Management](#project-management)
+- [Deployment](#deployment)
+  - [How to deploy to the `production` environment](#how-to-deploy-to-the-production-environment)
+  - [Further technical details](#further-technical-details)
+
 ## Git Workflow
 
 This project uses a version of [GitLab Flow](https://about.gitlab.com/topics/version-control/what-is-gitlab-flow/) for its workflow. This uses two primary long-lived branches, `main` and `release`, plus short-lived feature and release candidate branches:
