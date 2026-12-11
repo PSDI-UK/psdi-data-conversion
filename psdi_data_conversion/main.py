@@ -565,7 +565,7 @@ class ConvertArgs:
         l_from_formats: list[FormatInfo] = get_format_info(self.from_format, "all")
         if len(l_from_formats) != 1:
             msg = (f"{tc.MESSAGE}'{self.from_format}'{tc.OFF} is ambiguous and can correspond "
-                   f"to multiple possible output formats. ")
+                   f"to multiple possible input formats. ")
             if listpaths_mode:
                 msg += (f"When using {tc.CODE}'--lp/--lpaths/--listpaths'{tc.OFF}, the input format specified with "
                         f"{tc.CODE}`-f/--from`{tc.OFF} ")
