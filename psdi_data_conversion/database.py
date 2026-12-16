@@ -2351,7 +2351,7 @@ class DataConversionDatabase:
             - "supported": All formats recognised by at least one converter supported by this package, even if that
             converter is not currently registered (e.g. it may be usable if installed, but is't currently)
             - "registered" (default): Only converters supported by this package which are currently usable
-        only: str
+        role: str
             How the format can be used (as input and/or output):
             - "all": All known formats
             - "input": Formats supported as input by at least one converter
@@ -2363,7 +2363,32 @@ class DataConversionDatabase:
         -------
         list[FormatInfo]
         """
-        ...
+        # Get a list of converters matching the `only` criteria
+        l_converters = self.get_all_converter_info(only=only)
+
+        # Make a list of all formats supported by at least one converter in this list for the required role(s)
+        if role == "both":
+            s_in_formats: set[FormatInfo] = set()
+            s_out_formats: set[FormatInfo] = set()
+            for converter_info in l_converters:
+                l_in_formats, l_out_formats = get_possible_formats(converter_info)
+                s_in_formats.update(l_in_formats)
+                s_out_formats.update(l_out_formats)
+
+            return list(s_in_formats.intersection(s_out_formats))
+
+        else:
+            s_formats: set[FormatInfo] = set()
+            for converter_info in l_converters:
+                l_in_formats, l_out_formats = get_possible_formats(converter_info)
+
+                if role == "input" or role == "all":
+                    s_formats.update(l_in_formats)
+
+                if role == "output" or role == "all":
+                    s_formats.update(l_out_formats)
+
+            return list(s_formats)
 
 
 # The database will be loaded on demand when `get_database()` is called
