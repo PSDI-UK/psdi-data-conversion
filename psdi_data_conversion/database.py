@@ -2362,6 +2362,7 @@ class DataConversionDatabase:
         Returns
         -------
         list[FormatInfo]
+            The list of format info, unsorted
         """
         # Get a list of converters matching the `only` criteria
         l_converters = self.get_all_converter_info(only=only)
@@ -2568,6 +2569,7 @@ def get_all_format_info(only: Literal["all"] | Literal["supported"] | Literal["r
     Returns
     -------
     list[FormatInfo]
+        The list of format info, unsorted
     """
 
     return get_database().get_all_format_info(only=only, role=role)
