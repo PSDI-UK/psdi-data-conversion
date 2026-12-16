@@ -233,14 +233,14 @@ class ConvertArgs:
             if not converter_is_supported(self.converter):
                 msg = wraptext.fill(f"Converter {tc.MESSAGE}'{self.converter}'{tc.OFF} not recognised",
                                     width=const.TERM_WIDTH)
-                msg += f"\n\n{get_supported_converters()}"
+                msg += f"\n\n{get_supported_converters_string()}"
                 raise FileConverterInputException(msg, help=True, msg_preformatted=True)
             elif not converter_is_registered(self.converter):
                 raw_converter = get_supported_converter_class(self.converter).meta.name
                 msg = wraptext.fill(f"Converter {tc.MESSAGE}'{raw_converter}'{tc.OFF} is not registered. It may "
                                     "be registrable by building it on your system and copying the binary to the "
                                     f"{tc.PATH}'{const.BIN_PATH_WITH_OS}'{tc.OFF} directory:", width=const.TERM_WIDTH)
-                msg += f"\n\n{get_supported_converters()}"
+                msg += f"\n\n{get_supported_converters_string()}"
                 raise FileConverterInputException(msg, help=True, msg_preformatted=True)
 
             # Arguments specific to this converter
@@ -1273,7 +1273,7 @@ def detail_possible_conversions(from_format: FormatInfo,
           f"{strip_control_codes(to_name)}{tc.OFF}")
 
 
-def get_supported_converters():
+def get_supported_converters_string():
     """Gets a string containing a list of supported converters
     """
 
@@ -1307,7 +1307,7 @@ def list_supported_converters(err=False):
         file = sys.stderr
     else:
         file = sys.stdout
-    print(get_supported_converters(), file=file)
+    print(get_supported_converters_string(), file=file)
 
 
 def detail_converters_and_formats(args: ConvertArgs):
