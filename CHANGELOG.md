@@ -2,9 +2,13 @@
 
 ## v0.5.0
 
+### **Breaking Changes**
+
 - The use of `None` or no argument for the method `get_converter_info` in the module `psdi_data_conversion.database` is now deprecated. The new method `get_all_converter_info` can be used for equivalent functionality
 
-### **Breaking Changes**
+### New and Changed Functionality
+
+- Added method `get_all_format_info` to the module `psdi_data_conversion.database`, which can be used to get a list of all formats, optionally filtered by support and role
 
 ## v0.4.5
 
