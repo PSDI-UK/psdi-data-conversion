@@ -2134,7 +2134,14 @@ class DataConversionDatabase:
                           "has equivalent functionality and is being used now to normalise function signatures across "
                           "the package.", DeprecationWarning)
             if converter is None:
-                converter = get_converter_info(kwargs["converter_name_or_id"])
+                converter = kwargs["converter_name_or_id"]
+        if converter is None:
+            warnings.warn(f"The use of None or no value for the argument {tc.CODE}`converter`{tc.OFF} for the method "
+                          f"{tc.CODE}`get_converter_info`{tc.OFF} is deprecated as of version 0.5.0 and due to be "
+                          f"removed in a future release. Use the method {tc.CODE}`get_all_converter_info`{tc.OFF} "
+                          "instead, which has equivalent functionality and is being used now to normalise function "
+                          "signatures across the package.", DeprecationWarning)
+            return self.get_all_converter_info()
 
         if isinstance(converter, str):
             try:
@@ -2175,6 +2182,29 @@ class DataConversionDatabase:
                                                  f"{tc.CODE}`{type(converter)}`{tc.OFF}. Type must be "
                                                  f"{tc.CODE}`str`{tc.OFF}, {tc.CODE}`int`{tc.OFF}, or "
                                                  f"{tc.CODE}`UUID`{tc.OFF}")
+
+    def get_all_converter_info(self, only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
+                               ) -> list[ConverterInfo]:
+        """Gets the information on all converters stored in the database
+
+        Parameters
+        ----------
+        only: str
+            The selection of converters to return:
+            - "all" - All known converters
+            - "supported" - All converters supported by this package, even if not currently registered (e.g. they may be
+              usable if installed, but aren't currently usable)
+            - "registered" (default) - Only converters supported by this package which are currently usable
+
+        Returns
+        -------
+        list[ConverterInfo]
+        """
+        if only == "all":
+            return self.l_unsorted_converter_info
+        if only == "supported":
+            return [x for x in self.l_unsorted_converter_info if x.supported]
+        return [x for x in self.l_unsorted_converter_info if x.registered]
 
     @overload
     def get_format_info(self,
@@ -2382,19 +2412,16 @@ def get_converter_info() -> list[ConverterInfo]: ...
 
 def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None,
                        **kwargs) -> ConverterInfo | list[ConverterInfo]:
-    """Gets the information on converters or a given converter stored in the database
+    """Gets the information on a given converter stored in the database
 
     Parameters
     ----------
-    converter : str | int | UUID | ConverterInfo | None
-        The name or UUID of the converter to get info for. Default None, which results in a list being returned of the
-        info for all converters in the database
+    converter : str | int | UUID | ConverterInfo
+        The name or UUID of the converter to get info for
 
     Returns
     -------
-    ConverterInfo | list[ConverterInfo]
-        If `converter` is provided, will return a single `ConverterInfo` (or raise an exception if the name
-        is invalid). If not provided, a list of all `ConverterInfo` objects in the database will be returned
+    ConverterInfo
 
     Raises
     ------
@@ -2411,7 +2438,34 @@ def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None
                       "the package.", DeprecationWarning)
         if converter is None:
             converter = get_converter_info(kwargs["converter_name_or_id"])
+    if converter is None:
+        warnings.warn(f"The use of None or no value for the argument {tc.CODE}`converter`{tc.OFF} for the method "
+                      f"{tc.CODE}`get_converter_info`{tc.OFF} is deprecated as of version 0.5.0 and due to be "
+                      f"removed in a future release. Use the method {tc.CODE}`get_all_converter_info`{tc.OFF} "
+                      "instead, which has equivalent functionality and is being used now to normalise function "
+                      "signatures across the package.", DeprecationWarning)
+        return get_all_converter_info()
     return get_database().get_converter_info(converter)
+
+
+def get_all_converter_info(only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
+                           ) -> list[ConverterInfo]:
+    """Gets the information on all converters stored in the database
+
+    Parameters
+    ----------
+    only: str
+        The selection of converters to return:
+        - "all" - All known converters
+        - "supported" - All converters supported by this package, even if not currently registered (e.g. they may be
+            usable if installed, but aren't currently usable)
+        - "registered" (default) - Only converters supported by this package which are currently usable
+
+    Returns
+    -------
+    list[ConverterInfo]
+    """
+    return get_database().get_all_converter_info(only=only)
 
 
 @overload
