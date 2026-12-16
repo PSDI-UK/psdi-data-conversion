@@ -1,5 +1,11 @@
 # Changelog for PSDI Data Conversion
 
+## v0.5.0
+
+- The use of `None` or no argument for the method `get_converter_info` in the module `psdi_data_conversion.database` is now deprecated. The new method `get_all_converter_info` can be used for equivalent functionality
+
+### **Breaking Changes**
+
 ## v0.4.5
 
 ### Miscellaneous Changes

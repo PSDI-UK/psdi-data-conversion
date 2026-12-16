@@ -34,7 +34,7 @@ def test_load(database):
 
 @pytest.fixture(scope="module")
 def l_converter_info():
-    return db.get_converter_info()
+    return db.get_all_converter_info()
 
 
 @pytest.mark.parametrize("converter", L_SUPPORTED_CONVERTERS)

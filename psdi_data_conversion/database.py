@@ -2094,18 +2094,8 @@ class DataConversionDatabase:
     def _get_converter_list(self) -> str:
         return "\n".join([x.format_oneline() for x in self.l_unsorted_converter_info])
 
-    @overload
-    def get_converter_info(self, converter: str | int | UUID | ConverterInfo) -> ConverterInfo: ...
-
-    @overload
-    def get_converter_info(self, converter: None) -> list[ConverterInfo]: ...
-
-    @overload
-    def get_converter_info(self) -> list[ConverterInfo]: ...
-
     def get_converter_info(self, converter: str | int | UUID | ConverterInfo | None = None,
-                           **kwargs) -> (
-            ConverterInfo | list[ConverterInfo]):
+                           **kwargs) -> ConverterInfo:
         """Gets the information on converters or a given converter stored in the database
 
         Parameters
@@ -2116,9 +2106,7 @@ class DataConversionDatabase:
 
         Returns
         -------
-        ConverterInfo | list[ConverterInfo]
-            If `converter` is provided, will return a single `ConverterInfo` (or raise an exception if the
-            name is invalid). If not provided, a list of all `ConverterInfo` objects in the database will be returned
+        ConverterInfo
 
         Raises
         ------
@@ -2398,20 +2386,8 @@ def get_database() -> DataConversionDatabase:
     return _database
 
 
-@overload
-def get_converter_info(converter: str | int | UUID | ConverterInfo) -> ConverterInfo: ...
-
-
-@overload
-def get_converter_info(converter: None) -> list[ConverterInfo]: ...
-
-
-@overload
-def get_converter_info() -> list[ConverterInfo]: ...
-
-
 def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None,
-                       **kwargs) -> ConverterInfo | list[ConverterInfo]:
+                       **kwargs) -> ConverterInfo:
     """Gets the information on a given converter stored in the database
 
     Parameters
