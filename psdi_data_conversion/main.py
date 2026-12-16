@@ -26,11 +26,11 @@ from psdi_data_conversion.converters.base import (FileConverterAbortException, F
                                                   FileConverterInputException)
 from psdi_data_conversion.database import (CONV_WEIGHT_MAX, Conversion, ConversionPath, ConversionQualityInfo,
                                            ConverterInfo, FileConverterDatabaseException, FormatInfo,
-                                           disambiguate_formats, get_conversion_pathway, get_conversion_quality,
-                                           get_conversion_weight, get_converter_info, get_format_info,
-                                           get_format_pretty_name, get_in_format_args, get_out_format_args,
-                                           get_possible_conversion_pathways, get_possible_conversions,
-                                           get_possible_formats)
+                                           disambiguate_formats, get_all_converter_info, get_conversion_pathway,
+                                           get_conversion_quality, get_conversion_weight, get_converter_info,
+                                           get_format_info, get_format_pretty_name, get_in_format_args,
+                                           get_out_format_args, get_possible_conversion_pathways,
+                                           get_possible_conversions, get_possible_formats)
 from psdi_data_conversion.file_io import split_archive_ext
 from psdi_data_conversion.log_utility import get_log_level_from_str
 from psdi_data_conversion.utils import (CustomHelpFormatter, displaylen, print_header, print_wrap, regularize_name,
@@ -1281,9 +1281,9 @@ def get_supported_converters():
 
     l_converters: list[str] = []
     any_not_registered = False
-    for converter_name in L_SUPPORTED_CONVERTERS:
-        converter_text = get_converter_info(converter_name).format_oneline()
-        if converter_name not in L_REGISTERED_CONVERTERS:
+    for converter_info in get_all_converter_info(only="supported"):
+        converter_text = converter_info.format_oneline()
+        if not converter_info.registered:
             converter_text += f" {MSG_NOT_REGISTERED}"
             any_not_registered = True
         l_converters.append(converter_text)
