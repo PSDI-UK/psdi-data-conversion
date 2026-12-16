@@ -2173,16 +2173,17 @@ class DataConversionDatabase:
 
     def get_all_converter_info(self, only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
                                ) -> list[ConverterInfo]:
-        """Gets the information on all converters stored in the database
+        """Gets the information on all converters stored in the database, or just those which are supported or
+        registered
 
         Parameters
         ----------
         only: str
             The selection of converters to return:
-            - "all" - All known converters
-            - "supported" - All converters supported by this package, even if not currently registered (e.g. they may be
-              usable if installed, but aren't currently usable)
-            - "registered" (default) - Only converters supported by this package which are currently usable
+            - "all": All known converters
+            - "supported": All converters supported by this package, even if not currently registered (e.g. they may be
+              usable if installed, but aren't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
 
         Returns
         -------
@@ -2336,6 +2337,34 @@ class DataConversionDatabase:
 
         return format_info
 
+    def get_all_format_info(self,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                            ) -> list[FormatInfo]:
+        """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+        Parameters
+        ----------
+        only: str
+            The selection of formats to return, based on if they're supported by the package or not:
+            - "all": All known formats
+            - "supported": All formats recognised by at least one converter supported by this package, even if that
+            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
+        only: str
+            How the format can be used (as input and/or output):
+            - "all": All known formats
+            - "input": Formats supported as input by at least one converter
+            - "output": Formats supported as output by at least one converter
+            - "both": Formats supported as input by at least one converter and output by at least one (potentially
+            different) converter
+
+        Returns
+        -------
+        list[FormatInfo]
+        """
+        ...
+
 
 # The database will be loaded on demand when `get_database()` is called
 _database: DataConversionDatabase | None = None
@@ -2426,16 +2455,16 @@ def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None
 
 def get_all_converter_info(only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
                            ) -> list[ConverterInfo]:
-    """Gets the information on all converters stored in the database
+    """Gets the information on all converters stored in the database, or just those which are supported or registered
 
     Parameters
     ----------
     only: str
         The selection of converters to return:
-        - "all" - All known converters
-        - "supported" - All converters supported by this package, even if not currently registered (e.g. they may be
-            usable if installed, but aren't currently usable)
-        - "registered" (default) - Only converters supported by this package which are currently usable
+        - "all": All known converters
+        - "supported": All converters supported by this package, even if not currently registered (e.g. they may be
+            usable if installed, but aren't currently)
+        - "registered" (default): Only converters supported by this package which are currently usable
 
     Returns
     -------
@@ -2488,6 +2517,35 @@ def get_format_info(file_format: str | int | UUID | FormatInfo,
         file_format = kwargs["format_name_or_id"]
 
     return get_database().get_format_info(file_format, which)
+
+
+def get_all_format_info(only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                        role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                        ) -> list[FormatInfo]:
+    """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+    Parameters
+    ----------
+    only: str
+        The selection of formats to return, based on if they're supported by the package or not:
+        - "all": All known formats
+        - "supported": All formats recognised by at least one converter supported by this package, even if that
+          converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+        - "registered" (default): Only converters supported by this package which are currently usable
+    only: str
+        How the format can be used (as input and/or output):
+        - "all": All known formats
+        - "input": Formats supported as input by at least one converter
+        - "output": Formats supported as output by at least one converter
+        - "both": Formats supported as input by at least one converter and output by at least one (potentially
+          different) converter
+
+    Returns
+    -------
+    list[FormatInfo]
+    """
+
+    return get_database().get_all_format_info(only=only, role=role)
 
 
 def get_format_pretty_name(file_format: str | int | UUID | FormatInfo):
