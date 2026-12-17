@@ -301,9 +301,27 @@ def dl_converter_info_from_support(database: db.DataConversionDatabase):
     return {only: database.get_all_converter_info(only=only) for only in l_support_status}
 
 
-def test_get_all_converter_info(subtests, dl_converter_info_from_support):
-    """Test that the `get_all_converter_info` function properly returns lists of converter info objects for the
-    requested support level
+def test_get_all_converter_info_general_tests(subtests, dl_converter_info_from_support):
+    """Test that the `get_all_converter_info` function behaves generally as expected
+    """
+    l_all_converter_info = dl_converter_info_from_support["all"]
+    l_supported_converter_info = dl_converter_info_from_support["supported"]
+    l_registered_converter_info = dl_converter_info_from_support["registered"]
+
+    with subtests.test("All converters in the 'supported' list are in the 'all' list"):
+        assert all([x in l_all_converter_info for x in l_supported_converter_info])
+    with subtests.test("All converters in the 'registered' list are in the 'supported' list"):
+        assert all([x in l_supported_converter_info for x in l_registered_converter_info])
+
+    with subtests.test("All converters in the 'supported' list are marked as supported"):
+        assert all([x.supported for x in l_supported_converter_info])
+
+    with subtests.test("All converters in the 'registered' list are marked as registered"):
+        assert all([x.registered for x in l_registered_converter_info])
+
+
+def test_get_all_converter_info_specific_tests(subtests, dl_converter_info_from_support):
+    """Test that converters are found where expected in the lists returned by `get_all_converter_info`
     """
     l_all_converter_info = dl_converter_info_from_support["all"]
     l_supported_converter_info = dl_converter_info_from_support["supported"]
@@ -321,17 +339,6 @@ def test_get_all_converter_info(subtests, dl_converter_info_from_support):
         assert vesta_info not in l_supported_converter_info
     with subtests.test("Vesta is not found in the 'registered' list"):
         assert vesta_info not in l_registered_converter_info
-
-    with subtests.test("All converters in the 'supported' list are in the 'all' list"):
-        assert all([x in l_all_converter_info for x in l_supported_converter_info])
-    with subtests.test("All converters in the 'registered' list are in the 'supported' list"):
-        assert all([x in l_supported_converter_info for x in l_registered_converter_info])
-
-    with subtests.test("All converters in the 'supported' list are marked as supported"):
-        assert all([x.supported for x in l_supported_converter_info])
-
-    with subtests.test("All converters in the 'registered' list are marked as registered"):
-        assert all([x.registered for x in l_registered_converter_info])
 
 
 @pytest.fixture(scope="module")
@@ -365,9 +372,8 @@ l_format_info_only_role = list(product(l_support_status, l_format_info_role))
 def test_get_all_format_info_general_checks(subtests, dll_converter_input_formats_from_support,
                                             dll_converter_output_formats_from_support,
                                             dll_converter_formats_from_support, only, role):
-    """Test that we can get lists of all format infos
+    """Test that we can get lists of all format infos which appear generally as expected
     """
-
     l_format_info = db.get_all_format_info(only=only, role=role)
 
     # Check we got at least one result
@@ -394,6 +400,8 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
                                                    (tc.FORMAT_INCHIKEY, "registered", "output")))
 def test_get_all_format_info_gspecific_checks(subtests, dll_converter_input_formats_from_support,
                                               dll_converter_output_formats_from_support, format_id, only, role):
+    """Test that specific formats are found where expected in the lists of all format infos
+    """
     format_info = db.get_format_info(format_id)
     if role == "input" or role == "both":
         with subtests.test("the format is in the input list"):
