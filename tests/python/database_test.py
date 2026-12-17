@@ -301,7 +301,8 @@ def dl_converter_info_from_support(database: db.DataConversionDatabase):
     return {only: database.get_all_converter_info(only=only) for only in l_support_status}
 
 
-def test_get_all_converter_info_general_tests(subtests, dl_converter_info_from_support):
+def test_get_all_converter_info_general_tests(subtests,
+                                              dl_converter_info_from_support: dict[str, list[db.ConverterInfo]]):
     """Test that the `get_all_converter_info` function behaves generally as expected
     """
     l_all_converter_info = dl_converter_info_from_support["all"]
@@ -320,7 +321,8 @@ def test_get_all_converter_info_general_tests(subtests, dl_converter_info_from_s
         assert all([x.registered for x in l_registered_converter_info])
 
 
-def test_get_all_converter_info_specific_tests(subtests, dl_converter_info_from_support):
+def test_get_all_converter_info_specific_tests(subtests,
+                                               dl_converter_info_from_support: dict[str, list[db.ConverterInfo]]):
     """Test that converters are found where expected in the lists returned by `get_all_converter_info`
     """
 
