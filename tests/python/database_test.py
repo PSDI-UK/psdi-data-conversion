@@ -301,6 +301,39 @@ def dl_converter_info_from_support(database: db.DataConversionDatabase):
     return {only: database.get_all_converter_info(only=only) for only in l_support_status}
 
 
+def test_get_all_converter_info(subtests, dl_converter_info_from_support):
+    """Test that the `get_all_converter_info` function properly returns lists of converter info objects for the
+    requested support level
+    """
+    l_all_converter_info = dl_converter_info_from_support["all"]
+    l_supported_converter_info = dl_converter_info_from_support["supported"]
+    l_registered_converter_info = dl_converter_info_from_support["registered"]
+
+    ob_info = db.get_converter_info(tc.CONV_OPEN_BABEL)
+    for only in l_support_status:
+        with subtests.test(f"Open Babel is properly found in the '{only}' list"):
+            assert ob_info in dl_converter_info_from_support[only]
+
+    vesta_info = db.get_converter_info(tc.CONV_VESTA)
+    with subtests.test("Vesta is found in the 'all' list"):
+        assert vesta_info in l_all_converter_info
+    with subtests.test("Vesta is not found in the 'supported' list"):
+        assert vesta_info not in l_supported_converter_info
+    with subtests.test("Vesta is not found in the 'registered' list"):
+        assert vesta_info not in l_registered_converter_info
+
+    with subtests.test("All converters in the 'supported' list are in the 'all' list"):
+        assert all([x in l_all_converter_info for x in l_supported_converter_info])
+    with subtests.test("All converters in the 'registered' list are in the 'supported' list"):
+        assert all([x in l_supported_converter_info for x in l_registered_converter_info])
+
+    with subtests.test("All converters in the 'supported' list are marked as supported"):
+        assert all([x.supported for x in l_supported_converter_info])
+
+    with subtests.test("All converters in the 'registered' list are marked as registered"):
+        assert all([x.registered for x in l_registered_converter_info])
+
+
 @pytest.fixture(scope="module")
 def dll_converter_input_formats_from_support(dl_converter_info_from_support):
     return {only: [db.get_possible_formats(converter_info)[0]
@@ -325,7 +358,7 @@ def dll_converter_formats_from_support(dll_converter_input_formats_from_support,
 
 l_format_info_role = ["all", "input", "output", "both"]
 
-l_format_info_only_role = product(l_support_status, l_format_info_role)
+l_format_info_only_role = list(product(l_support_status, l_format_info_role))
 
 
 @pytest.mark.parametrize("only, role", l_format_info_only_role)
