@@ -6,6 +6,7 @@ Unit tests relating to using the database
 """
 
 from copy import deepcopy
+from itertools import product
 from uuid import UUID
 
 import pytest
@@ -34,7 +35,7 @@ def test_load(database):
 
 @pytest.fixture(scope="module")
 def l_converter_info():
-    return db.get_converter_info()
+    return db.get_all_converter_info()
 
 
 @pytest.mark.parametrize("converter", L_SUPPORTED_CONVERTERS)
@@ -290,6 +291,129 @@ def test_format_info_options(subtests):
 
     with subtests.test("Formats are case-insensitive"):
         assert db.get_format_info("PDB-0") is db.get_format_info("pdb-0")
+
+
+l_support_status = ["all", "supported", "registered"]
+
+
+@pytest.fixture(scope="module")
+def dl_converter_info_from_support(database: db.DataConversionDatabase):
+    return {only: database.get_all_converter_info(only=only) for only in l_support_status}
+
+
+def test_get_all_converter_info_general_tests(subtests,
+                                              dl_converter_info_from_support: dict[str, list[db.ConverterInfo]]):
+    """Test that the `get_all_converter_info` function behaves generally as expected
+    """
+    l_all_converter_info = dl_converter_info_from_support["all"]
+    l_supported_converter_info = dl_converter_info_from_support["supported"]
+    l_registered_converter_info = dl_converter_info_from_support["registered"]
+
+    with subtests.test("All converters in the 'supported' list are in the 'all' list"):
+        assert all([x in l_all_converter_info for x in l_supported_converter_info])
+    with subtests.test("All converters in the 'registered' list are in the 'supported' list"):
+        assert all([x in l_supported_converter_info for x in l_registered_converter_info])
+
+    with subtests.test("All converters in the 'supported' list are marked as supported"):
+        assert all([x.supported for x in l_supported_converter_info])
+
+    with subtests.test("All converters in the 'registered' list are marked as registered"):
+        assert all([x.registered for x in l_registered_converter_info])
+
+
+def test_get_all_converter_info_specific_tests(subtests,
+                                               dl_converter_info_from_support: dict[str, list[db.ConverterInfo]]):
+    """Test that converters are found where expected in the lists returned by `get_all_converter_info`
+    """
+
+    ob_info = db.get_converter_info(tc.CONV_OPEN_BABEL)
+    for only in l_support_status:
+        with subtests.test(f"Open Babel is properly found in the '{only}' list"):
+            assert ob_info in dl_converter_info_from_support[only]
+
+    vesta_info = db.get_converter_info(tc.CONV_VESTA)
+    with subtests.test("Vesta is found in the 'all' list"):
+        assert vesta_info in dl_converter_info_from_support["all"]
+    with subtests.test("Vesta is not found in the 'supported' list"):
+        assert vesta_info not in dl_converter_info_from_support["supported"]
+    with subtests.test("Vesta is not found in the 'registered' list"):
+        assert vesta_info not in dl_converter_info_from_support["registered"]
+
+
+@pytest.fixture(scope="module")
+def dll_converter_input_formats_from_support(dl_converter_info_from_support):
+    return {only: [db.get_possible_formats(converter_info)[0]
+                   for converter_info in dl_converter_info_from_support[only]]
+            for only in l_support_status}
+
+
+@pytest.fixture(scope="module")
+def dll_converter_output_formats_from_support(dl_converter_info_from_support):
+    return {only: [db.get_possible_formats(converter_info)[1]
+                   for converter_info in dl_converter_info_from_support[only]]
+            for only in l_support_status}
+
+
+@pytest.fixture(scope="module")
+def dll_converter_formats_from_support(dll_converter_input_formats_from_support,
+                                       dll_converter_output_formats_from_support):
+    return {only: [list(set(x).union(y)) for x, y in zip(dll_converter_input_formats_from_support[only],
+                                                         dll_converter_output_formats_from_support[only])]
+            for only in l_support_status}
+
+
+l_format_info_role = ["all", "input", "output", "both"]
+
+l_format_info_only_role = list(product(l_support_status, l_format_info_role))
+
+
+@pytest.mark.parametrize("only, role", l_format_info_only_role)
+def test_get_all_format_info_general_checks(subtests, dll_converter_input_formats_from_support,
+                                            dll_converter_output_formats_from_support,
+                                            dll_converter_formats_from_support, only, role):
+    """Test that we can get lists of all format infos which appear generally as expected
+    """
+    l_format_info = db.get_all_format_info(only=only, role=role)
+
+    # Check we got at least one result
+    assert l_format_info
+
+    # Get the list of converters with matching "only" status, and check that there's at least one
+    ll_converter_input_formats = dll_converter_input_formats_from_support[only]
+    ll_converter_output_formats = dll_converter_output_formats_from_support[only]
+    ll_converter_formats = dll_converter_formats_from_support[only]
+
+    for format_info in l_format_info:
+        with subtests.test("format has proper support status", format=format_info.name):
+            assert any([format_info in x for x in ll_converter_formats])
+
+        with subtests.test("format has proper role", format=format_info.name):
+            if role == "input" or role == "both":
+                assert any([format_info in x for x in ll_converter_input_formats])
+            if role == "output" or role == "both":
+                assert any([format_info in x for x in ll_converter_output_formats])
+
+
+@pytest.mark.parametrize("format_id, only, role", ((tc.FORMAT_PDB_0, "registered", "both"),
+                                                   (tc.FORMAT_ABINIT, "registered", "input"),
+                                                   (tc.FORMAT_INCHIKEY, "registered", "output")))
+def test_get_all_format_info_gspecific_checks(subtests, dll_converter_input_formats_from_support,
+                                              dll_converter_output_formats_from_support, format_id, only, role):
+    """Test that specific formats are found where expected in the lists of all format infos
+    """
+    format_info = db.get_format_info(format_id)
+    if role == "input" or role == "both":
+        with subtests.test("the format is in the input list"):
+            assert any([format_info in x for x in dll_converter_input_formats_from_support[only]])
+    if role == "output" or role == "both":
+        with subtests.test("the format is in the output list"):
+            assert any([format_info in x for x in dll_converter_output_formats_from_support[only]])
+    if role == "output":
+        with subtests.test("the format is not in the input list"):
+            assert not any([format_info in x for x in dll_converter_input_formats_from_support[only]])
+    if role == "input":
+        with subtests.test("the format is not in the output list"):
+            assert not any([format_info in x for x in dll_converter_output_formats_from_support[only]])
 
 
 def test_disambiguate_format(subtests):

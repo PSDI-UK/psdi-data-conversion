@@ -26,11 +26,11 @@ from psdi_data_conversion.converters.base import (FileConverterAbortException, F
                                                   FileConverterInputException)
 from psdi_data_conversion.database import (CONV_WEIGHT_MAX, Conversion, ConversionPath, ConversionQualityInfo,
                                            ConverterInfo, FileConverterDatabaseException, FormatInfo,
-                                           disambiguate_formats, get_conversion_pathway, get_conversion_quality,
-                                           get_conversion_weight, get_converter_info, get_format_info,
-                                           get_format_pretty_name, get_in_format_args, get_out_format_args,
-                                           get_possible_conversion_pathways, get_possible_conversions,
-                                           get_possible_formats)
+                                           disambiguate_formats, get_all_converter_info, get_conversion_pathway,
+                                           get_conversion_quality, get_conversion_weight, get_converter_info,
+                                           get_format_info, get_format_pretty_name, get_in_format_args,
+                                           get_out_format_args, get_possible_conversion_pathways,
+                                           get_possible_conversions, get_possible_formats)
 from psdi_data_conversion.file_io import split_archive_ext
 from psdi_data_conversion.log_utility import get_log_level_from_str
 from psdi_data_conversion.utils import (CustomHelpFormatter, displaylen, print_header, print_wrap, regularize_name,
@@ -233,14 +233,14 @@ class ConvertArgs:
             if not converter_is_supported(self.converter):
                 msg = wraptext.fill(f"Converter {tc.MESSAGE}'{self.converter}'{tc.OFF} not recognised",
                                     width=const.TERM_WIDTH)
-                msg += f"\n\n{get_supported_converters()}"
+                msg += f"\n\n{get_supported_converters_string()}"
                 raise FileConverterInputException(msg, help=True, msg_preformatted=True)
             elif not converter_is_registered(self.converter):
                 raw_converter = get_supported_converter_class(self.converter).meta.name
                 msg = wraptext.fill(f"Converter {tc.MESSAGE}'{raw_converter}'{tc.OFF} is not registered. It may "
                                     "be registrable by building it on your system and copying the binary to the "
                                     f"{tc.PATH}'{const.BIN_PATH_WITH_OS}'{tc.OFF} directory:", width=const.TERM_WIDTH)
-                msg += f"\n\n{get_supported_converters()}"
+                msg += f"\n\n{get_supported_converters_string()}"
                 raise FileConverterInputException(msg, help=True, msg_preformatted=True)
 
             # Arguments specific to this converter
@@ -1273,7 +1273,7 @@ def detail_possible_conversions(from_format: FormatInfo,
           f"{strip_control_codes(to_name)}{tc.OFF}")
 
 
-def get_supported_converters():
+def get_supported_converters_string():
     """Gets a string containing a list of supported converters
     """
 
@@ -1281,9 +1281,9 @@ def get_supported_converters():
 
     l_converters: list[str] = []
     any_not_registered = False
-    for converter_name in L_SUPPORTED_CONVERTERS:
-        converter_text = get_converter_info(converter_name).format_oneline()
-        if converter_name not in L_REGISTERED_CONVERTERS:
+    for converter_info in get_all_converter_info(only="supported"):
+        converter_text = converter_info.format_oneline()
+        if not converter_info.registered:
             converter_text += f" {MSG_NOT_REGISTERED}"
             any_not_registered = True
         l_converters.append(converter_text)
@@ -1307,7 +1307,7 @@ def list_supported_converters(err=False):
         file = sys.stderr
     else:
         file = sys.stdout
-    print(get_supported_converters(), file=file)
+    print(get_supported_converters_string(), file=file)
 
 
 def detail_converters_and_formats(args: ConvertArgs):

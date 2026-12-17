@@ -1840,7 +1840,7 @@ class DataConversionDatabase:
     """Class providing interface for information contained in the PSDI Data Conversion database
     """
 
-    def __init__(self, d_data: dict[str, Any], prune=True):
+    def __init__(self, d_data: dict[str, Any], prune=False):
         """Initialise the DataConversionDatabase object
 
         Parameters
@@ -1848,7 +1848,7 @@ class DataConversionDatabase:
         d_data : dict[str, Any]
             The dict of the database, as loaded in from the JSON file
         prune : bool
-            Whether or not any formats with no supported conversions should be pruned from the database, default True
+            Whether or not any formats with no supported conversions should be pruned from the database, default False
         """
 
         # Store the database dict internally for debugging purposes
@@ -2094,18 +2094,8 @@ class DataConversionDatabase:
     def _get_converter_list(self) -> str:
         return "\n".join([x.format_oneline() for x in self.l_unsorted_converter_info])
 
-    @overload
-    def get_converter_info(self, converter: str | int | UUID | ConverterInfo) -> ConverterInfo: ...
-
-    @overload
-    def get_converter_info(self, converter: None) -> list[ConverterInfo]: ...
-
-    @overload
-    def get_converter_info(self) -> list[ConverterInfo]: ...
-
     def get_converter_info(self, converter: str | int | UUID | ConverterInfo | None = None,
-                           **kwargs) -> (
-            ConverterInfo | list[ConverterInfo]):
+                           **kwargs) -> ConverterInfo:
         """Gets the information on converters or a given converter stored in the database
 
         Parameters
@@ -2116,9 +2106,7 @@ class DataConversionDatabase:
 
         Returns
         -------
-        ConverterInfo | list[ConverterInfo]
-            If `converter` is provided, will return a single `ConverterInfo` (or raise an exception if the
-            name is invalid). If not provided, a list of all `ConverterInfo` objects in the database will be returned
+        ConverterInfo
 
         Raises
         ------
@@ -2134,7 +2122,14 @@ class DataConversionDatabase:
                           "has equivalent functionality and is being used now to normalise function signatures across "
                           "the package.", DeprecationWarning)
             if converter is None:
-                converter = get_converter_info(kwargs["converter_name_or_id"])
+                converter = kwargs["converter_name_or_id"]
+        if converter is None:
+            warnings.warn(f"The use of None or no value for the argument {tc.CODE}`converter`{tc.OFF} for the method "
+                          f"{tc.CODE}`get_converter_info`{tc.OFF} is deprecated as of version 0.5.0 and due to be "
+                          f"removed in a future release. Use the method {tc.CODE}`get_all_converter_info`{tc.OFF} "
+                          "instead, which has equivalent functionality and is being used now to normalise function "
+                          "signatures across the package.", DeprecationWarning)
+            return self.get_all_converter_info()
 
         if isinstance(converter, str):
             try:
@@ -2175,6 +2170,30 @@ class DataConversionDatabase:
                                                  f"{tc.CODE}`{type(converter)}`{tc.OFF}. Type must be "
                                                  f"{tc.CODE}`str`{tc.OFF}, {tc.CODE}`int`{tc.OFF}, or "
                                                  f"{tc.CODE}`UUID`{tc.OFF}")
+
+    def get_all_converter_info(self, only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
+                               ) -> list[ConverterInfo]:
+        """Gets the information on all converters stored in the database, or just those which are supported or
+        registered
+
+        Parameters
+        ----------
+        only: str
+            The selection of converters to return:
+            - "all": All known converters
+            - "supported": All converters supported by this package, even if not currently registered (e.g. they may be
+              usable if installed, but aren't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
+
+        Returns
+        -------
+        list[ConverterInfo]
+        """
+        if only == "all":
+            return self.l_unsorted_converter_info
+        if only == "supported":
+            return [x for x in self.l_unsorted_converter_info if x.supported]
+        return [x for x in self.l_unsorted_converter_info if x.registered]
 
     @overload
     def get_format_info(self,
@@ -2318,6 +2337,60 @@ class DataConversionDatabase:
 
         return format_info
 
+    def get_all_format_info(self,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                            ) -> list[FormatInfo]:
+        """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+        Parameters
+        ----------
+        only: str
+            The selection of formats to return, based on if they're supported by the package or not:
+            - "all": All known formats
+            - "supported": All formats recognised by at least one converter supported by this package, even if that
+            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
+        role: str
+            How the format can be used (as input and/or output):
+            - "all": All known formats
+            - "input": Formats supported as input by at least one converter
+            - "output": Formats supported as output by at least one converter
+            - "both": Formats supported as input by at least one converter and output by at least one (potentially
+            different) converter
+
+        Returns
+        -------
+        list[FormatInfo]
+            The list of format info, unsorted
+        """
+        # Get a list of converters matching the `only` criteria
+        l_converters = self.get_all_converter_info(only=only)
+
+        # Make a list of all formats supported by at least one converter in this list for the required role(s)
+        if role == "both":
+            s_in_formats: set[FormatInfo] = set()
+            s_out_formats: set[FormatInfo] = set()
+            for converter_info in l_converters:
+                l_in_formats, l_out_formats = get_possible_formats(converter_info)
+                s_in_formats.update(l_in_formats)
+                s_out_formats.update(l_out_formats)
+
+            return list(s_in_formats.intersection(s_out_formats))
+
+        else:
+            s_formats: set[FormatInfo] = set()
+            for converter_info in l_converters:
+                l_in_formats, l_out_formats = get_possible_formats(converter_info)
+
+                if role == "input" or role == "all":
+                    s_formats.update(l_in_formats)
+
+                if role == "output" or role == "all":
+                    s_formats.update(l_out_formats)
+
+            return list(s_formats)
+
 
 # The database will be loaded on demand when `get_database()` is called
 _database: DataConversionDatabase | None = None
@@ -2330,16 +2403,16 @@ def get_database_path() -> Path:
     return qualified_database_filename
 
 
-def load_database(prune=True) -> DataConversionDatabase:
+def load_database(prune=False) -> DataConversionDatabase:
     """Load and return a new instance of the data conversion database from the JSON database file in this package. This
     function should not be called directly unless you specifically need a new instance of the database object and can't
-    deepcopy the database returned by `get_database()` or you need an unpruned database, as it's expensive to load it
+    deepcopy the database returned by `get_database()` or you want a pruned database, as it's expensive to load it
     in.
 
     Parameters
     ----------
     prune : bool
-        Whether or not to prune from the database any formats which have no supported conversions, default True
+        Whether or not to prune from the database any formats which have no supported conversions, default False
 
     Returns
     -------
@@ -2368,33 +2441,18 @@ def get_database() -> DataConversionDatabase:
     return _database
 
 
-@overload
-def get_converter_info(converter: str | int | UUID | ConverterInfo) -> ConverterInfo: ...
-
-
-@overload
-def get_converter_info(converter: None) -> list[ConverterInfo]: ...
-
-
-@overload
-def get_converter_info() -> list[ConverterInfo]: ...
-
-
 def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None,
-                       **kwargs) -> ConverterInfo | list[ConverterInfo]:
-    """Gets the information on converters or a given converter stored in the database
+                       **kwargs) -> ConverterInfo:
+    """Gets the information on a given converter stored in the database
 
     Parameters
     ----------
-    converter : str | int | UUID | ConverterInfo | None
-        The name or UUID of the converter to get info for. Default None, which results in a list being returned of the
-        info for all converters in the database
+    converter : str | int | UUID | ConverterInfo
+        The name or UUID of the converter to get info for
 
     Returns
     -------
-    ConverterInfo | list[ConverterInfo]
-        If `converter` is provided, will return a single `ConverterInfo` (or raise an exception if the name
-        is invalid). If not provided, a list of all `ConverterInfo` objects in the database will be returned
+    ConverterInfo
 
     Raises
     ------
@@ -2411,7 +2469,34 @@ def get_converter_info(converter: str | int | UUID | ConverterInfo | None = None
                       "the package.", DeprecationWarning)
         if converter is None:
             converter = get_converter_info(kwargs["converter_name_or_id"])
+    if converter is None:
+        warnings.warn(f"The use of None or no value for the argument {tc.CODE}`converter`{tc.OFF} for the method "
+                      f"{tc.CODE}`get_converter_info`{tc.OFF} is deprecated as of version 0.5.0 and due to be "
+                      f"removed in a future release. Use the method {tc.CODE}`get_all_converter_info`{tc.OFF} "
+                      "instead, which has equivalent functionality and is being used now to normalise function "
+                      "signatures across the package.", DeprecationWarning)
+        return get_all_converter_info()
     return get_database().get_converter_info(converter)
+
+
+def get_all_converter_info(only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
+                           ) -> list[ConverterInfo]:
+    """Gets the information on all converters stored in the database, or just those which are supported or registered
+
+    Parameters
+    ----------
+    only: str
+        The selection of converters to return:
+        - "all": All known converters
+        - "supported": All converters supported by this package, even if not currently registered (e.g. they may be
+            usable if installed, but aren't currently)
+        - "registered" (default): Only converters supported by this package which are currently usable
+
+    Returns
+    -------
+    list[ConverterInfo]
+    """
+    return get_database().get_all_converter_info(only=only)
 
 
 @overload
@@ -2458,6 +2543,36 @@ def get_format_info(file_format: str | int | UUID | FormatInfo,
         file_format = kwargs["format_name_or_id"]
 
     return get_database().get_format_info(file_format, which)
+
+
+def get_all_format_info(only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                        role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                        ) -> list[FormatInfo]:
+    """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+    Parameters
+    ----------
+    only: str
+        The selection of formats to return, based on if they're supported by the package or not:
+        - "all": All known formats
+        - "supported": All formats recognised by at least one converter supported by this package, even if that
+          converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+        - "registered" (default): Only converters supported by this package which are currently usable
+    only: str
+        How the format can be used (as input and/or output):
+        - "all": All known formats
+        - "input": Formats supported as input by at least one converter
+        - "output": Formats supported as output by at least one converter
+        - "both": Formats supported as input by at least one converter and output by at least one (potentially
+          different) converter
+
+    Returns
+    -------
+    list[FormatInfo]
+        The list of format info, unsorted
+    """
+
+    return get_database().get_all_format_info(only=only, role=role)
 
 
 def get_format_pretty_name(file_format: str | int | UUID | FormatInfo):
