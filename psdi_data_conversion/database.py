@@ -1840,7 +1840,7 @@ class DataConversionDatabase:
     """Class providing interface for information contained in the PSDI Data Conversion database
     """
 
-    def __init__(self, d_data: dict[str, Any], prune=True):
+    def __init__(self, d_data: dict[str, Any], prune=False):
         """Initialise the DataConversionDatabase object
 
         Parameters
@@ -1848,7 +1848,7 @@ class DataConversionDatabase:
         d_data : dict[str, Any]
             The dict of the database, as loaded in from the JSON file
         prune : bool
-            Whether or not any formats with no supported conversions should be pruned from the database, default True
+            Whether or not any formats with no supported conversions should be pruned from the database, default False
         """
 
         # Store the database dict internally for debugging purposes
@@ -2403,16 +2403,16 @@ def get_database_path() -> Path:
     return qualified_database_filename
 
 
-def load_database(prune=True) -> DataConversionDatabase:
+def load_database(prune=False) -> DataConversionDatabase:
     """Load and return a new instance of the data conversion database from the JSON database file in this package. This
     function should not be called directly unless you specifically need a new instance of the database object and can't
-    deepcopy the database returned by `get_database()` or you need an unpruned database, as it's expensive to load it
+    deepcopy the database returned by `get_database()` or you want a pruned database, as it's expensive to load it
     in.
 
     Parameters
     ----------
     prune : bool
-        Whether or not to prune from the database any formats which have no supported conversions, default True
+        Whether or not to prune from the database any formats which have no supported conversions, default False
 
     Returns
     -------

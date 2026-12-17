@@ -9,6 +9,7 @@
 ### New and Changed Functionality
 
 - Added method `get_all_format_info` to the module `psdi_data_conversion.database`, which can be used to get a list of all formats, optionally filtered by support and role
+- The format and converter database will no longer be pruned by default
 
 ## v0.4.5
 
