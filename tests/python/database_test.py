@@ -356,6 +356,26 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
                 assert any([format_info in x for x in ll_converter_output_formats])
 
 
+@pytest.mark.parametrize("format_id, only, role", ((tc.FORMAT_PDB_0, "registered", "both"),
+                                                   (tc.FORMAT_ABINIT, "registered", "input"),
+                                                   (tc.FORMAT_INCHIKEY, "registered", "output")))
+def test_get_all_format_info_gspecific_checks(subtests, dll_converter_input_formats_from_support,
+                                              dll_converter_output_formats_from_support, format_id, only, role):
+    format_info = db.get_format_info(format_id)
+    if role == "input" or role == "both":
+        with subtests.test("the format is in the input list"):
+            assert any([format_info in x for x in dll_converter_input_formats_from_support[only]])
+    if role == "output" or role == "both":
+        with subtests.test("the format is in the output list"):
+            assert any([format_info in x for x in dll_converter_output_formats_from_support[only]])
+    if role == "output":
+        with subtests.test("the format is not in the input list"):
+            assert not any([format_info in x for x in dll_converter_input_formats_from_support[only]])
+    if role == "input":
+        with subtests.test("the format is not in the output list"):
+            assert not any([format_info in x for x in dll_converter_output_formats_from_support[only]])
+
+
 def test_disambiguate_format(subtests):
     """Test that we can disambiguate formats when only one combination is possible for a conversion
     """
