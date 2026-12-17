@@ -6,6 +6,7 @@ Unit tests relating to using the database
 """
 
 from copy import deepcopy
+from itertools import product
 from uuid import UUID
 
 import pytest
@@ -290,6 +291,69 @@ def test_format_info_options(subtests):
 
     with subtests.test("Formats are case-insensitive"):
         assert db.get_format_info("PDB-0") is db.get_format_info("pdb-0")
+
+
+l_support_status = ["all", "supported", "registered"]
+
+
+@pytest.fixture(scope="module")
+def dl_converter_info_from_support(database: db.DataConversionDatabase):
+    return {only: database.get_all_converter_info(only=only) for only in l_support_status}
+
+
+@pytest.fixture(scope="module")
+def dll_converter_input_formats_from_support(dl_converter_info_from_support):
+    return {only: [db.get_possible_formats(converter_info)[0]
+                   for converter_info in dl_converter_info_from_support[only]]
+            for only in l_support_status}
+
+
+@pytest.fixture(scope="module")
+def dll_converter_output_formats_from_support(dl_converter_info_from_support):
+    return {only: [db.get_possible_formats(converter_info)[1]
+                   for converter_info in dl_converter_info_from_support[only]]
+            for only in l_support_status}
+
+
+@pytest.fixture(scope="module")
+def dll_converter_formats_from_support(dll_converter_input_formats_from_support,
+                                       dll_converter_output_formats_from_support):
+    return {only: [list(set(x).union(y)) for x, y in zip(dll_converter_input_formats_from_support[only],
+                                                         dll_converter_output_formats_from_support[only])]
+            for only in l_support_status}
+
+
+l_format_info_role = ["all", "input", "output", "both"]
+
+l_format_info_only_role = product(l_support_status, l_format_info_role)
+
+
+@pytest.mark.parametrize("only, role", l_format_info_only_role)
+def test_get_all_format_info_general_checks(subtests, dll_converter_input_formats_from_support,
+                                            dll_converter_output_formats_from_support,
+                                            dll_converter_formats_from_support, only, role):
+    """Test that we can get lists of all format infos
+    """
+
+    l_format_info = db.get_all_format_info(only=only, role=role)
+
+    # Check we got at least one result
+    assert l_format_info
+
+    # Get the list of converters with matching "only" status, and check that there's at least one
+    ll_converter_input_formats = dll_converter_input_formats_from_support[only]
+    ll_converter_output_formats = dll_converter_output_formats_from_support[only]
+    ll_converter_formats = dll_converter_formats_from_support[only]
+
+    for format_info in l_format_info:
+        with subtests.test("format has proper support status", format=format_info.name):
+            assert any([format_info in x for x in ll_converter_formats])
+
+        with subtests.test("format has proper role", format=format_info.name):
+            if role == "input" or role == "both":
+                assert any([format_info in x for x in ll_converter_input_formats])
+            if role == "output" or role == "both":
+                assert any([format_info in x for x in ll_converter_output_formats])
 
 
 def test_disambiguate_format(subtests):
