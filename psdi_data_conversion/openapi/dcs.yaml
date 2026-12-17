@@ -131,6 +131,28 @@ paths:
         - $ref: "#/components/parameters/ConverterID"
         - $ref: "#/components/parameters/FromFormat"
         - $ref: "#/components/parameters/ToFormat"
+        - name: coordinates
+          in: query
+          required: false
+          description: Coordinate generation mode.
+          schema:
+            type: string
+            enum:
+              - neither
+              - Gen2D
+              - Gen3D
+        - name: coordQuality
+          in: query
+          required: false
+          description: Coordinate generation quality/speed.
+          schema:
+            type: string
+            enum:
+              - fastest
+              - fast
+              - medium
+              - better
+              - best
         - name: args2
           in: query
           description: Converter-specific arguments

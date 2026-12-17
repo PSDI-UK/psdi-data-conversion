@@ -244,6 +244,8 @@ def perform_conversion(converter_id, from_format, to_format, input_file, body, *
             { "Content-Type": "application/json" }
         )
 
+    query_parameters = request.args.to_dict()
+
     in_flags, in_options = get_in_format_args(converter, from_format_info, None)
     out_flags, out_options = get_out_format_args(converter, to_format_info, None)
 
@@ -304,8 +306,6 @@ def perform_conversion(converter_id, from_format, to_format, input_file, body, *
 
         # Via query parameters.
 
-        query_parameters = request.args.to_dict()
-
         for in_flag in in_flags:
             if (in_flag.flag in query_parameters) or (in_flag.uuid in query_parameters):
                 to_flags += in_flag.flag
@@ -353,6 +353,23 @@ def perform_conversion(converter_id, from_format, to_format, input_file, body, *
         input_file.save(infile)
         infile.close()
 
+        data = {
+            # "coordinates": "neither",
+            # "coordOption": "medium",
+            "from_arg_flags": from_arg_flags,
+            "from_args": from_args,
+            "from_flags": from_flags,
+            "to_arg_flags": to_arg_flags,
+            "to_args": to_args,
+            "to_flags": to_flags,
+        }
+
+        if "coordinates" in query_parameters:
+            data["coordinates"] = query_parameters["coordinates"]
+
+        if "coordQuality" in query_parameters:
+            data["coordOption"] = query_parameters["coordQuality"]
+
         conversion_result = run_converter(
             filename = infile.name,
             name = converter.name,
@@ -366,16 +383,7 @@ def perform_conversion(converter_id, from_format, to_format, input_file, body, *
             strict = True,
             permission_level = 2,
             archive_output = False,
-            data = {
-                # "coordinates": "neither",
-                # "coordOption": "medium",
-                "from_arg_flags": from_arg_flags,
-                "from_args": from_args,
-                "from_flags": from_flags,
-                "to_arg_flags": to_arg_flags,
-                "to_args": to_args,
-                "to_flags": to_flags,
-            },
+            data = data,
             log_level = None,
             delete_input = True,
             abort_callback = abort
