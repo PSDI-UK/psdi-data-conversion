@@ -323,9 +323,6 @@ def test_get_all_converter_info_general_tests(subtests, dl_converter_info_from_s
 def test_get_all_converter_info_specific_tests(subtests, dl_converter_info_from_support):
     """Test that converters are found where expected in the lists returned by `get_all_converter_info`
     """
-    l_all_converter_info = dl_converter_info_from_support["all"]
-    l_supported_converter_info = dl_converter_info_from_support["supported"]
-    l_registered_converter_info = dl_converter_info_from_support["registered"]
 
     ob_info = db.get_converter_info(tc.CONV_OPEN_BABEL)
     for only in l_support_status:
@@ -334,11 +331,11 @@ def test_get_all_converter_info_specific_tests(subtests, dl_converter_info_from_
 
     vesta_info = db.get_converter_info(tc.CONV_VESTA)
     with subtests.test("Vesta is found in the 'all' list"):
-        assert vesta_info in l_all_converter_info
+        assert vesta_info in dl_converter_info_from_support["all"]
     with subtests.test("Vesta is not found in the 'supported' list"):
-        assert vesta_info not in l_supported_converter_info
+        assert vesta_info not in dl_converter_info_from_support["supported"]
     with subtests.test("Vesta is not found in the 'registered' list"):
-        assert vesta_info not in l_registered_converter_info
+        assert vesta_info not in dl_converter_info_from_support["registered"]
 
 
 @pytest.fixture(scope="module")
