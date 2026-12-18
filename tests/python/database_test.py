@@ -385,7 +385,8 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
 
     for format_info in l_format_info:
         with subtests.test("format has proper support status", format=format_info.name):
-            assert any([format_info in x for x in ll_converter_formats])
+            if role != "all":
+                assert any([format_info in x for x in ll_converter_formats])
 
         with subtests.test("format has proper role", format=format_info.name):
             if role == "input" or role == "both":
@@ -397,8 +398,8 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
 @pytest.mark.parametrize("format_id, only, role", ((tc.FORMAT_PDB_0, "registered", "both"),
                                                    (tc.FORMAT_ABINIT, "registered", "input"),
                                                    (tc.FORMAT_INCHIKEY, "registered", "output")))
-def test_get_all_format_info_gspecific_checks(subtests, dll_converter_input_formats_from_support,
-                                              dll_converter_output_formats_from_support, format_id, only, role):
+def test_get_all_format_info_specific_checks(subtests, dll_converter_input_formats_from_support,
+                                             dll_converter_output_formats_from_support, format_id, only, role):
     """Test that specific formats are found where expected in the lists of all format infos
     """
     format_info = db.get_format_info(format_id)

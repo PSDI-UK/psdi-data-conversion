@@ -11,6 +11,7 @@ import json
 import math
 import sys
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from itertools import pairwise, product
@@ -1454,6 +1455,55 @@ class ConversionsTable:
                                   _target=self.d_indices_from_uuids[out_format_info.id])
         return [x[DB_NAME_KEY] for x in l_edges]
 
+    def get_all_format_info(self,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                            ) -> list[FormatInfo]:
+        """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+        Parameters
+        ----------
+        only: str
+            The selection of formats to return, based on if they're supported by the package or not:
+            - "all": All known formats
+            - "supported": All formats recognised by at least one converter supported by this package, even if that
+            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
+        role: str
+            How the format can be used (as input and/or output):
+            - "all": All known formats
+            - "input": Formats supported as input by at least one converter
+            - "output": Formats supported as output by at least one converter
+            - "both": Formats supported as input by at least one converter and output by at least one (potentially
+            different) converter
+
+        Returns
+        -------
+        list[FormatInfo]
+            The list of format info, unsorted
+        """
+
+        graph = self._get_desired_graph(only=only)
+        role_check: Callable[[int], bool]
+
+        if role == "all":
+            def role_check_all(index): return graph.degree(index) > 0
+            role_check = role_check_all
+        if role == "input":
+            def role_check_input(index): return graph.outdegree(index) > 0
+            role_check = role_check_input
+        if role == "output":
+            def role_check_output(index): return graph.indegree(index) > 0
+            role_check = role_check_output
+        if role == "both":
+            def role_check_both(index): return graph.outdegree(index) > 0 and graph.indegree(index) > 0
+            role_check = role_check_both
+
+        l_format_infos = [self.parent.get_format_info(uuid)
+                          for index, uuid in self.d_uuids_from_indices.items() if role_check(index)]
+
+        return l_format_infos
+
     @lru_cache(maxsize=None)
     def get_conversion_quality(self,
                                converter: str | int | UUID | ConverterInfo,
@@ -1662,7 +1712,7 @@ class ConversionsTable:
 
         converter_info: ConverterInfo | None = None
         if converter:
-            converter_info = get_converter_info(converter)
+            converter_info = self.parent.get_converter_info(converter)
 
             # If a converter is explicitly specified, override the `only` value to be as specific as possible
             if converter_info.registered:
@@ -2368,60 +2418,6 @@ class DataConversionDatabase:
 
         return format_info
 
-    def get_all_format_info(self,
-                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
-                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
-                            ) -> list[FormatInfo]:
-        """Gets the information on all file formats stored in the database, or a filtered subset of them
-
-        Parameters
-        ----------
-        only: str
-            The selection of formats to return, based on if they're supported by the package or not:
-            - "all": All known formats
-            - "supported": All formats recognised by at least one converter supported by this package, even if that
-            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
-            - "registered" (default): Only converters supported by this package which are currently usable
-        role: str
-            How the format can be used (as input and/or output):
-            - "all": All known formats
-            - "input": Formats supported as input by at least one converter
-            - "output": Formats supported as output by at least one converter
-            - "both": Formats supported as input by at least one converter and output by at least one (potentially
-            different) converter
-
-        Returns
-        -------
-        list[FormatInfo]
-            The list of format info, unsorted
-        """
-        # Get a list of converters matching the `only` criteria
-        l_converters = self.get_all_converter_info(only=only)
-
-        # Make a list of all formats supported by at least one converter in this list for the required role(s)
-        if role == "both":
-            s_in_formats: set[FormatInfo] = set()
-            s_out_formats: set[FormatInfo] = set()
-            for converter_info in l_converters:
-                l_in_formats, l_out_formats = get_possible_formats(converter_info)
-                s_in_formats.update(l_in_formats)
-                s_out_formats.update(l_out_formats)
-
-            return list(s_in_formats.intersection(s_out_formats))
-
-        else:
-            s_formats: set[FormatInfo] = set()
-            for converter_info in l_converters:
-                l_in_formats, l_out_formats = get_possible_formats(converter_info)
-
-                if role == "input" or role == "all":
-                    s_formats.update(l_in_formats)
-
-                if role == "output" or role == "all":
-                    s_formats.update(l_out_formats)
-
-            return list(s_formats)
-
 
 # The database will be loaded on demand when `get_database()` is called
 _database: DataConversionDatabase | None = None
@@ -2603,7 +2599,7 @@ def get_all_format_info(only: Literal["all"] | Literal["supported"] | Literal["r
         The list of format info, unsorted
     """
 
-    return get_database().get_all_format_info(only=only, role=role)
+    return get_database().conversions_table.get_all_format_info(only=only, role=role)
 
 
 def get_format_pretty_name(file_format: str | int | UUID | FormatInfo):
