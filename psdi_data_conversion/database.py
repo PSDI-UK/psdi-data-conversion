@@ -2745,7 +2745,7 @@ def get_possible_conversions(converter: str | int | UUID | ConverterInfo | None 
 def get_possible_converters(in_format: str | int | UUID | FormatInfo | None = None,
                             out_format: str | int | UUID | FormatInfo | None = None,
                             only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
-                            ) -> list[Conversion]:
+                            ) -> list[ConverterInfo]:
     """Get a list of converters which can perform a conversion from the provided input to output format. If one of these
     isn't provided, all converters which support the provided format as input/output will be returned
 
@@ -2777,7 +2777,7 @@ def get_possible_converters(in_format: str | int | UUID | FormatInfo | None = No
 def get_possible_out_formats(in_format: str | int | UUID | FormatInfo | None = None,
                              converter: str | int | UUID | ConverterInfo | None = None,
                              only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
-                             ) -> list[Conversion]:
+                             ) -> list[FormatInfo]:
     """Get a list of output formats which can be directly converted to from the provided input format, optionally only
     with a provided converter
 
@@ -2797,7 +2797,7 @@ def get_possible_out_formats(in_format: str | int | UUID | FormatInfo | None = N
 
     Returns
     -------
-    list[ConverterInfo]
+    list[FormatInfo]
     """
     l_conversions = get_possible_conversions(in_format=in_format,
                                              converter=converter,
@@ -2808,7 +2808,7 @@ def get_possible_out_formats(in_format: str | int | UUID | FormatInfo | None = N
 def get_possible_in_formats(out_format: str | int | UUID | FormatInfo | None = None,
                             converter: str | int | UUID | ConverterInfo | None = None,
                             only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
-                            ) -> list[Conversion]:
+                            ) -> list[FormatInfo]:
     """Get a list of input formats which can be directly converted to the provided output format, optionally only
     with a provided converter
 
@@ -2828,7 +2828,7 @@ def get_possible_in_formats(out_format: str | int | UUID | FormatInfo | None = N
 
     Returns
     -------
-    list[ConverterInfo]
+    list[FormatInfo]
     """
     l_conversions = get_possible_conversions(out_format=out_format,
                                              converter=converter,
