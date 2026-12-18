@@ -1690,13 +1690,13 @@ class ConversionsTable:
 
         Parameters
         ----------
-        converter : str | int | UUID | ConverterInfo
+        converter : str | int | UUID | ConverterInfo | None
             The name, ID, or info of the converter to be used for all output conversions. If None (default), all will be
             allowed
-        in_format : str | int | UUID | FormatInfo
+        in_format : str | int | UUID | FormatInfo | None
             The extension, ID, or info of the input file format to be used for all output conversions. If None
             (default), all will be allowed
-        out_format : str | int | UUID | FormatInfo
+        out_format : str | int | UUID | FormatInfo | None
             The extension, ID, or info the output file format to be used for all output conversions If None (default),
             all will be allowed
         only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
@@ -1751,7 +1751,19 @@ class ConversionsTable:
             d_select_kwargs[DB_NAME_KEY] = converter_info.name
         l_edges = graph.es.select(**d_select_kwargs)
 
-        return [self._format_conversion(x) for x in l_edges]
+        l_conversions = [self._format_conversion(x) for x in l_edges]
+
+        # Check if an alias format was used as input or output, and replace it/both in the resulting conversions if so
+        in_alias = in_format is not None and len(l_in_format_infos) == 1 and not l_in_format_infos[0].is_primary
+        out_alias = out_format is not None and len(l_out_format_infos) == 1 and not l_out_format_infos[0].is_primary
+
+        if in_alias or out_alias:
+            for i, conversion in enumerate(l_conversions):
+                new_in_format_info = l_in_format_infos[0] if in_alias else conversion.in_format
+                new_out_format_info = l_out_format_infos[0] if out_alias else conversion.out_format
+                l_conversions[i] = Conversion(conversion.converter, new_in_format_info, new_out_format_info)
+
+        return l_conversions
 
     def _get_l_paths(self,
                      in_format_info: FormatInfo,
@@ -2700,13 +2712,13 @@ def get_possible_conversions(converter: str | int | UUID | ConverterInfo | None 
 
     Parameters
     ----------
-    converter : str | int | UUID | ConverterInfo
+    converter : str | int | UUID | ConverterInfo | None
         The name, ID, or info of the converter to be used for all output conversions. If None (default), all will be
         allowed
-    in_format : str | int | UUID | FormatInfo
+    in_format : str | int | UUID | FormatInfo | None
         The extension, ID, or info of the input file format to be used for all output conversions. If None
         (default), all will be allowed
-    out_format : str | int | UUID | FormatInfo
+    out_format : str | int | UUID | FormatInfo | None
         The extension, ID, or info the output file format to be used for all output conversions If None (default),
         all will be allowed
     only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
