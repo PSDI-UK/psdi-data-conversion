@@ -11,6 +11,7 @@ import json
 import math
 import sys
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from itertools import pairwise, product
@@ -1432,6 +1433,10 @@ class ConversionsTable:
 
             setattr(self, f"{support_type}graph", graph)
 
+    @lru_cache(maxsize=None)
+    def _get_format_from_index(self, i: int):
+        return self.parent.get_format_info(self.d_uuids_from_indices[i])
+
     def _get_desired_graph(self, only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
                            ) -> ig.Graph:
         if only == "all":
@@ -1453,6 +1458,55 @@ class ConversionsTable:
         l_edges = graph.es.select(_source=self.d_indices_from_uuids[in_format_info.id],
                                   _target=self.d_indices_from_uuids[out_format_info.id])
         return [x[DB_NAME_KEY] for x in l_edges]
+
+    def get_all_format_info(self,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
+                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
+                            ) -> list[FormatInfo]:
+        """Gets the information on all file formats stored in the database, or a filtered subset of them
+
+        Parameters
+        ----------
+        only: str
+            The selection of formats to return, based on if they're supported by the package or not:
+            - "all": All known formats
+            - "supported": All formats recognised by at least one converter supported by this package, even if that
+            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
+            - "registered" (default): Only converters supported by this package which are currently usable
+        role: str
+            How the format can be used (as input and/or output):
+            - "all": All known formats
+            - "input": Formats supported as input by at least one converter
+            - "output": Formats supported as output by at least one converter
+            - "both": Formats supported as input by at least one converter and output by at least one (potentially
+            different) converter
+
+        Returns
+        -------
+        list[FormatInfo]
+            The list of format info, unsorted
+        """
+
+        graph = self._get_desired_graph(only=only)
+        role_check: Callable[[int], bool]
+
+        if role == "all":
+            def role_check_all(index): return graph.degree(index) > 0
+            role_check = role_check_all
+        if role == "input":
+            def role_check_input(index): return graph.outdegree(index) > 0
+            role_check = role_check_input
+        if role == "output":
+            def role_check_output(index): return graph.indegree(index) > 0
+            role_check = role_check_output
+        if role == "both":
+            def role_check_both(index): return graph.outdegree(index) > 0 and graph.indegree(index) > 0
+            role_check = role_check_both
+
+        l_format_infos = [self.parent.get_format_info(uuid)
+                          for index, uuid in self.d_uuids_from_indices.items() if role_check(index)]
+
+        return l_format_infos
 
     @lru_cache(maxsize=None)
     def get_conversion_quality(self,
@@ -1627,21 +1681,26 @@ class ConversionsTable:
             return l_edges[0][CONV_WEIGHT_KEY]
 
     def get_possible_conversions(self,
-                                 in_format: str | int | UUID | FormatInfo,
-                                 out_format: str | int | UUID | FormatInfo,
+                                 converter: str | int | UUID | ConverterInfo | None = None,
+                                 in_format: str | int | UUID | FormatInfo | None = None,
+                                 out_format: str | int | UUID | FormatInfo | None = None,
                                  only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
                                  ) -> list[Conversion]:
-        """Get a list of converters which can perform a conversion from one format to another, disambiguating in the
-        case of ambiguous formats and providing IDs for input/output formats for possible conversions
+        """Get a list of possible conversions, optionally filtered to a given converter, input, and/or output format
 
         Parameters
         ----------
-        in_format : str | int | UUID | FormatInfo
-            The extension, ID, or info of the converter of the input file format
-        out_format : str | int | UUID | FormatInfo
-            The extension, ID, or info of the converter of the output file format
+        converter : str | int | UUID | ConverterInfo | None
+            The name, ID, or info of the converter to be used for all output conversions. If None (default), all will be
+            allowed
+        in_format : str | int | UUID | FormatInfo | None
+            The extension, ID, or info of the input file format to be used for all output conversions. If None
+            (default), all will be allowed
+        out_format : str | int | UUID | FormatInfo | None
+            The extension, ID, or info the output file format to be used for all output conversions. If None (default),
+            all will be allowed
         only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
-            Which converters to limit the search to:
+            Which converters to limit the search to (only applied if `converter` is None):
             - "all": All known converters
             - "supported": Only converters supported by this utility, even if not currently available (e.g. they don't
             work on your OS)
@@ -1649,28 +1708,62 @@ class ConversionsTable:
 
         Returns
         -------
-        list[tuple[ConverterInfo, FormatInfo, FormatInfo]]
+        list[Conversion]
             A list of tuples, where each tuple's first item is the ConverterInfo of a converter which can perform a
             matching conversion, the second is the info of the input format for this conversion, and the third is the
             info of the output format
         """
-        l_in_format_infos = self.parent.get_format_info(in_format, which="all")
-        l_out_format_infos = self.parent.get_format_info(out_format, which="all")
 
-        # Start a list of all possible conversions
-        l_possible_conversions = []
+        converter_info: ConverterInfo | None = None
+        if converter:
+            converter_info = self.parent.get_converter_info(converter)
 
-        # Iterate over all possible combinations of input and output formats
-        for in_format_info, out_format_info in product(l_in_format_infos, l_out_format_infos):
+            # If a converter is explicitly specified, override the `only` value to be as specific as possible
+            if converter_info.registered:
+                only = "registered"
+            elif converter_info.supported:
+                only = "supported"
+            else:
+                only = "all"
 
-            # Filter for converters which can perform this conversion
-            l_converter_names = self._get_possible_converters(in_format_info, out_format_info, only=only)
+        # Get the lists of input and output formats allowed for results
 
-            for converter_name in l_converter_names:
-                l_possible_conversions.append(Conversion(self.parent.get_converter_info(converter_name),
-                                                         in_format_info, out_format_info))
+        if in_format:
+            # If the format is provided, get a list of matching format infos
+            l_in_format_infos = self.parent.get_format_info(in_format, which="all")
+        else:
+            # Otherwise get a full list of all input formats
+            l_in_format_infos = self.get_all_format_info(only=only, role="input")
+        l_in_indices = [self.d_indices_from_uuids[x.id] for x in l_in_format_infos]
 
-        return l_possible_conversions
+        if out_format:
+            # Similar for output format
+            l_out_format_infos = self.parent.get_format_info(out_format, which="all")
+        else:
+            l_out_format_infos = self.get_all_format_info(only=only, role="output")
+        l_out_indices = [self.d_indices_from_uuids[x.id] for x in l_out_format_infos]
+
+        graph = self._get_desired_graph(only)
+
+        d_select_kwargs = {"_source_in": l_in_indices,
+                           "_target_in": l_out_indices}
+        if converter_info:
+            d_select_kwargs[DB_NAME_KEY] = converter_info.name
+        l_edges = graph.es.select(**d_select_kwargs)
+
+        l_conversions = [self._format_conversion(x) for x in l_edges]
+
+        # Check if an alias format was used as input or output, and replace it/both in the resulting conversions if so
+        in_alias = in_format is not None and len(l_in_format_infos) == 1 and not l_in_format_infos[0].is_primary
+        out_alias = out_format is not None and len(l_out_format_infos) == 1 and not l_out_format_infos[0].is_primary
+
+        if in_alias or out_alias:
+            for i, conversion in enumerate(l_conversions):
+                new_in_format_info = l_in_format_infos[0] if in_alias else conversion.in_format
+                new_out_format_info = l_out_format_infos[0] if out_alias else conversion.out_format
+                l_conversions[i] = Conversion(conversion.converter, new_in_format_info, new_out_format_info)
+
+        return l_conversions
 
     def _get_l_paths(self,
                      in_format_info: FormatInfo,
@@ -1719,6 +1812,12 @@ class ConversionsTable:
         l_lowest_weight_paths = [x for x in l_paths if x.get_weight() == lowest_weight]
 
         return l_lowest_weight_paths
+
+    def _format_conversion(self, edge: ig.Edge):
+        """Format an edge into a `Conversion` object"""
+        return Conversion(self.parent.get_converter_info(edge[DB_NAME_KEY]),
+                          self.parent.get_format_info(self.d_uuids_from_indices[edge.source]),
+                          self.parent.get_format_info(self.d_uuids_from_indices[edge.target]))
 
     def _format_path(self,
                      raw_path,
@@ -2094,6 +2193,7 @@ class DataConversionDatabase:
     def _get_converter_list(self) -> str:
         return "\n".join([x.format_oneline() for x in self.l_unsorted_converter_info])
 
+    @lru_cache(maxsize=None)
     def get_converter_info(self, converter: str | int | UUID | ConverterInfo | None = None,
                            **kwargs) -> ConverterInfo:
         """Gets the information on converters or a given converter stored in the database
@@ -2205,6 +2305,7 @@ class DataConversionDatabase:
                         file_format: str | int | UUID | FormatInfo,
                         which: Literal["all"]) -> list[FormatInfo]: ...
 
+    @lru_cache(maxsize=None)
     def get_format_info(self,
                         file_format: str | int | UUID | FormatInfo,
                         which: int | Literal["all"] | None = None,
@@ -2336,60 +2437,6 @@ class DataConversionDatabase:
             return [format_info]
 
         return format_info
-
-    def get_all_format_info(self,
-                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered",
-                            role: Literal["all"] | Literal["input"] | Literal["output"] | Literal["both"] = "all"
-                            ) -> list[FormatInfo]:
-        """Gets the information on all file formats stored in the database, or a filtered subset of them
-
-        Parameters
-        ----------
-        only: str
-            The selection of formats to return, based on if they're supported by the package or not:
-            - "all": All known formats
-            - "supported": All formats recognised by at least one converter supported by this package, even if that
-            converter is not currently registered (e.g. it may be usable if installed, but is't currently)
-            - "registered" (default): Only converters supported by this package which are currently usable
-        role: str
-            How the format can be used (as input and/or output):
-            - "all": All known formats
-            - "input": Formats supported as input by at least one converter
-            - "output": Formats supported as output by at least one converter
-            - "both": Formats supported as input by at least one converter and output by at least one (potentially
-            different) converter
-
-        Returns
-        -------
-        list[FormatInfo]
-            The list of format info, unsorted
-        """
-        # Get a list of converters matching the `only` criteria
-        l_converters = self.get_all_converter_info(only=only)
-
-        # Make a list of all formats supported by at least one converter in this list for the required role(s)
-        if role == "both":
-            s_in_formats: set[FormatInfo] = set()
-            s_out_formats: set[FormatInfo] = set()
-            for converter_info in l_converters:
-                l_in_formats, l_out_formats = get_possible_formats(converter_info)
-                s_in_formats.update(l_in_formats)
-                s_out_formats.update(l_out_formats)
-
-            return list(s_in_formats.intersection(s_out_formats))
-
-        else:
-            s_formats: set[FormatInfo] = set()
-            for converter_info in l_converters:
-                l_in_formats, l_out_formats = get_possible_formats(converter_info)
-
-                if role == "input" or role == "all":
-                    s_formats.update(l_in_formats)
-
-                if role == "output" or role == "all":
-                    s_formats.update(l_out_formats)
-
-            return list(s_formats)
 
 
 # The database will be loaded on demand when `get_database()` is called
@@ -2572,7 +2619,7 @@ def get_all_format_info(only: Literal["all"] | Literal["supported"] | Literal["r
         The list of format info, unsorted
     """
 
-    return get_database().get_all_format_info(only=only, role=role)
+    return get_database().conversions_table.get_all_format_info(only=only, role=role)
 
 
 def get_format_pretty_name(file_format: str | int | UUID | FormatInfo):
@@ -2656,28 +2703,137 @@ def get_conversion_weight(converter: str | int | UUID | ConverterInfo,
     return get_database().conversions_table.get_conversion_weight(converter, in_format, out_format)
 
 
-def get_possible_conversions(in_format: str | int | UUID | FormatInfo,
-                             out_format: str | int | UUID | FormatInfo) -> list[Conversion]:
-    """Get a list of converters which can perform a conversion from one format to another and disambiguate in the case
-    of ambiguous input/output formats
+def get_possible_conversions(converter: str | int | UUID | ConverterInfo | None = None,
+                             in_format: str | int | UUID | FormatInfo | None = None,
+                             out_format: str | int | UUID | FormatInfo | None = None,
+                             only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
+                             ) -> list[Conversion]:
+    """Get a list of possible conversions, optionally filtered to a given converter, input, and/or output format
 
     Parameters
     ----------
-    in_format : str | int | UUID | FormatInfo
-        The extension, ID, or info of the converter of the input file format
-    out_format : str | int | UUID | FormatInfo
-        The extension, ID, or info of the converter of the output file format
+    converter : str | int | UUID | ConverterInfo | None
+        The name, ID, or info of the converter to be used for all output conversions. If None (default), all will be
+        allowed
+    in_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info of the input file format to be used for all output conversions. If None
+        (default), all will be allowed
+    out_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info the output file format to be used for all output conversions. If None (default),
+        all will be allowed
+    only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
+        Which converters to limit the search to (only applied if `converter` is None):
+        - "all": All known converters
+        - "supported": Only converters supported by this utility, even if not currently available (e.g. they don't
+        work on your OS)
+        - "registered" (default): Only converters supported by this utility and currently available
 
     Returns
     -------
     list[Conversion]
-        A list of tuples, where each tuple's first item is the ConverterInfo of a converter which can perform a matching
-        conversion, the second is the info of the input format for this conversion, and the third is the info of the
-        output format
+        A list of tuples, where each tuple's first item is the ConverterInfo of a converter which can perform a
+        matching conversion, the second is the info of the input format for this conversion, and the third is the
+        info of the output format
     """
 
-    return get_database().conversions_table.get_possible_conversions(in_format=in_format,
-                                                                     out_format=out_format)
+    return get_database().conversions_table.get_possible_conversions(converter=converter,
+                                                                     in_format=in_format,
+                                                                     out_format=out_format,
+                                                                     only=only)
+
+
+def get_possible_converters(in_format: str | int | UUID | FormatInfo | None = None,
+                            out_format: str | int | UUID | FormatInfo | None = None,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
+                            ) -> list[ConverterInfo]:
+    """Get a list of converters which can perform a conversion from the provided input to output format. If one of these
+    isn't provided, all converters which support the provided format as input/output will be returned
+
+    Parameters
+    ----------
+    in_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info of the input file format. If None (default), all will be allowed (meaning all
+        converters which support the output format will be returned)
+    out_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info the output file format. If None (default), all will be allowed (meaning all
+        converters which support the input format will be returned)
+    only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
+        Which converters to limit the search to:
+        - "all": All known converters
+        - "supported": Only converters supported by this utility, even if not currently available (e.g. they don't
+        work on your OS)
+        - "registered" (default): Only converters supported by this utility and currently available
+
+    Returns
+    -------
+    list[ConverterInfo]
+    """
+    l_conversions = get_possible_conversions(in_format=in_format,
+                                             out_format=out_format,
+                                             only=only)
+    return list({x.converter for x in l_conversions})
+
+
+def get_possible_out_formats(in_format: str | int | UUID | FormatInfo | None = None,
+                             converter: str | int | UUID | ConverterInfo | None = None,
+                             only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
+                             ) -> list[FormatInfo]:
+    """Get a list of output formats which can be directly converted to from the provided input format, optionally only
+    with a provided converter
+
+    Parameters
+    ----------
+    in_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info of the input file format. If None (default), all will be allowed (meaning all
+        output formats supported by the provided converter, or all supported by any converters will be returned)
+    converter : str | int | UUID | ConverterInfo | None
+        The name, ID, or info of the converter to be used. If None (default), all will be allowed
+    only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
+        Which converters to limit the search to:
+        - "all": All known converters
+        - "supported": Only converters supported by this utility, even if not currently available (e.g. they don't
+        work on your OS)
+        - "registered" (default): Only converters supported by this utility and currently available
+
+    Returns
+    -------
+    list[FormatInfo]
+    """
+    l_conversions = get_possible_conversions(in_format=in_format,
+                                             converter=converter,
+                                             only=only)
+    return list({x.out_format for x in l_conversions})
+
+
+def get_possible_in_formats(out_format: str | int | UUID | FormatInfo | None = None,
+                            converter: str | int | UUID | ConverterInfo | None = None,
+                            only: Literal["all"] | Literal["supported"] | Literal["registered"] = "all"
+                            ) -> list[FormatInfo]:
+    """Get a list of input formats which can be directly converted to the provided output format, optionally only
+    with a provided converter
+
+    Parameters
+    ----------
+    out_format : str | int | UUID | FormatInfo | None
+        The extension, ID, or info of the output file format. If None (default), all will be allowed (meaning all
+        input formats supported by the provided converter, or all supported by any converters will be returned)
+    converter : str | int | UUID | ConverterInfo | None
+        The name, ID, or info of the converter to be used. If None (default), all will be allowed
+    only : Literal["all"] | Literal["supported"] | Literal["registered"], optional
+        Which converters to limit the search to:
+        - "all": All known converters
+        - "supported": Only converters supported by this utility, even if not currently available (e.g. they don't
+        work on your OS)
+        - "registered" (default): Only converters supported by this utility and currently available
+
+    Returns
+    -------
+    list[FormatInfo]
+    """
+    l_conversions = get_possible_conversions(out_format=out_format,
+                                             converter=converter,
+                                             only=only)
+    return list({x.in_format for x in l_conversions})
 
 
 def get_conversion_pathway(in_format: str | int | UUID | FormatInfo,
@@ -2798,8 +2954,8 @@ def disambiguate_formats(converter: str | int | UUID | ConverterInfo,
         out_format_name = f"{tc.MESSAGE}'{out_format}'{tc.OFF}"
 
     # Get all possible conversions, and see if we only have one for this converter
-    l_possible_conversions = [x for x in get_possible_conversions(in_format, out_format)
-                              if x[0] is converter_info]
+    l_possible_conversions = get_possible_conversions(converter=converter_info,
+                                                      in_format=in_format, out_format=out_format)
 
     if len(l_possible_conversions) == 1:
         return l_possible_conversions[0][1], l_possible_conversions[0][2]

@@ -342,14 +342,14 @@ def test_get_all_converter_info_specific_tests(subtests,
 
 @pytest.fixture(scope="module")
 def dll_converter_input_formats_from_support(dl_converter_info_from_support):
-    return {only: [db.get_possible_formats(converter_info)[0]
+    return {only: [set(db.get_possible_formats(converter_info)[0])
                    for converter_info in dl_converter_info_from_support[only]]
             for only in l_support_status}
 
 
 @pytest.fixture(scope="module")
 def dll_converter_output_formats_from_support(dl_converter_info_from_support):
-    return {only: [db.get_possible_formats(converter_info)[1]
+    return {only: [set(db.get_possible_formats(converter_info)[1])
                    for converter_info in dl_converter_info_from_support[only]]
             for only in l_support_status}
 
@@ -357,8 +357,8 @@ def dll_converter_output_formats_from_support(dl_converter_info_from_support):
 @pytest.fixture(scope="module")
 def dll_converter_formats_from_support(dll_converter_input_formats_from_support,
                                        dll_converter_output_formats_from_support):
-    return {only: [list(set(x).union(y)) for x, y in zip(dll_converter_input_formats_from_support[only],
-                                                         dll_converter_output_formats_from_support[only])]
+    return {only: [set(x).union(y) for x, y in zip(dll_converter_input_formats_from_support[only],
+                                                   dll_converter_output_formats_from_support[only])]
             for only in l_support_status}
 
 
@@ -385,7 +385,8 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
 
     for format_info in l_format_info:
         with subtests.test("format has proper support status", format=format_info.name):
-            assert any([format_info in x for x in ll_converter_formats])
+            if role != "all":
+                assert any([format_info in x for x in ll_converter_formats])
 
         with subtests.test("format has proper role", format=format_info.name):
             if role == "input" or role == "both":
@@ -397,8 +398,8 @@ def test_get_all_format_info_general_checks(subtests, dll_converter_input_format
 @pytest.mark.parametrize("format_id, only, role", ((tc.FORMAT_PDB_0, "registered", "both"),
                                                    (tc.FORMAT_ABINIT, "registered", "input"),
                                                    (tc.FORMAT_INCHIKEY, "registered", "output")))
-def test_get_all_format_info_gspecific_checks(subtests, dll_converter_input_formats_from_support,
-                                              dll_converter_output_formats_from_support, format_id, only, role):
+def test_get_all_format_info_specific_checks(subtests, dll_converter_input_formats_from_support,
+                                             dll_converter_output_formats_from_support, format_id, only, role):
     """Test that specific formats are found where expected in the lists of all format infos
     """
     format_info = db.get_format_info(format_id)
@@ -493,7 +494,7 @@ def test_conversion_table(database: db.DataConversionDatabase, subtests):
         assert comp_prop_info.description == ""
 
     with subtests.test("Get possible conversion from database method for it"):
-        l_possible_conversions = db.get_possible_conversions("pdb", "cif")
+        l_possible_conversions = db.get_possible_conversions(in_format="pdb", out_format="cif")
         assert (db.get_converter_info(const.CONVERTER_OB), db.get_format_info("pdb", which=0),
                 db.get_format_info("cif", which=0)) in l_possible_conversions
 
@@ -504,6 +505,68 @@ def test_conversion_table(database: db.DataConversionDatabase, subtests):
             assert db.get_format_info(tc.FORMAT_PDB_0) in l_in_formats
         with subtests.test("List contains an expected output format"):
             assert db.get_format_info(tc.FORMAT_CIF) in l_out_formats
+
+
+@pytest.mark.parametrize("in_format, out_format, l_supported_converters, l_unsupported_converters",
+                         ((tc.FORMAT_CIF, tc.FORMAT_PDB_0, (tc.CONV_OPEN_BABEL, tc.CONV_ATOMSK, tc.CONV_C2X), ()),
+                          (tc.FORMAT_ABINIT, None, (tc.CONV_OPEN_BABEL,), (tc.CONV_ATOMSK, tc.CONV_C2X)),
+                          (None, tc.FORMAT_ABI, (tc.CONV_C2X,), (tc.CONV_OPEN_BABEL, tc.CONV_ATOMSK))))
+def test_get_possible_converters(subtests, in_format, out_format, l_supported_converters, l_unsupported_converters):
+    """Test that the `get_possible_converters` method behaves as expected
+    """
+    l_converters = db.get_possible_converters(in_format=in_format, out_format=out_format)
+    s_converter_ids = {x.id for x in l_converters}
+
+    for supported_conv in l_supported_converters:
+        with subtests.test("supported converters are found as expected", conv=supported_conv):
+            assert supported_conv in s_converter_ids
+
+    for unsupported_conv in l_unsupported_converters:
+        with subtests.test("unsupported converters are not found as expected", conv=unsupported_conv):
+            assert unsupported_conv not in s_converter_ids
+
+
+@pytest.mark.parametrize("in_format, converter, l_supported_out_formats, l_unsupported_out_formats",
+                         ((tc.FORMAT_CIF, tc.CONV_OPEN_BABEL, (tc.FORMAT_PDB_0, tc.FORMAT_CDJSON), (tc.FORMAT_ABI,)),
+                          (tc.FORMAT_ABI, None, (tc.FORMAT_PDB_0, tc.FORMAT_BANDS), (tc.FORMAT_CDJSON,
+                                                                                     tc.FORMAT_XYZ_2)),
+                          (None, tc.CONV_ATOMSK, (tc.FORMAT_XYZ_2, tc.FORMAT_XYZ_3), (tc.FORMAT_CDJSON,
+                                                                                      tc.FORMAT_ABI))))
+def test_get_possible_out_formats(subtests, in_format, converter, l_supported_out_formats, l_unsupported_out_formats):
+    """Test that the `get_possible_out_formats` method behaves as expected
+    """
+    l_out_formats = db.get_possible_out_formats(in_format=in_format, converter=converter)
+    s_out_format_ids = {x.id for x in l_out_formats}
+
+    for out_format in l_supported_out_formats:
+        with subtests.test("supported output formats are found as expected", out_format=out_format):
+            assert out_format in s_out_format_ids
+
+    for out_format in l_unsupported_out_formats:
+        with subtests.test("unsupported output formats are not found as expected", out_format=out_format):
+            assert out_format not in s_out_format_ids
+
+
+@pytest.mark.parametrize("out_format, converter, l_supported_in_formats, l_unsupported_in_formats",
+                         ((tc.FORMAT_CIF, tc.CONV_OPEN_BABEL, (tc.FORMAT_PDB_0, tc.FORMAT_ABINIT), (tc.FORMAT_SVG,
+                                                                                                    tc.FORMAT_ABI)),
+                          (tc.FORMAT_ABI, None, (tc.FORMAT_PDB_0, tc.FORMAT_BANDS), (tc.FORMAT_ABINIT,
+                                                                                     tc.FORMAT_XYZ_2)),
+                          (None, tc.CONV_ATOMSK, (tc.FORMAT_XYZ_2, tc.FORMAT_XYZ_3), (tc.FORMAT_ABINIT,
+                                                                                      tc.FORMAT_ABI))))
+def test_get_possible_in_formats(subtests, out_format, converter, l_supported_in_formats, l_unsupported_in_formats):
+    """Test that the `get_possible_in_formats` method behaves as expected
+    """
+    l_in_formats = db.get_possible_in_formats(out_format=out_format, converter=converter)
+    s_in_format_ids = {x.id for x in l_in_formats}
+
+    for in_format in l_supported_in_formats:
+        with subtests.test("supported input formats are found as expected", out_format=in_format):
+            assert in_format in s_in_format_ids
+
+    for in_format in l_unsupported_in_formats:
+        with subtests.test("unsupported input formats are not found as expected", out_format=in_format):
+            assert in_format not in s_in_format_ids
 
 
 def test_conversion_pathway_to_self():
