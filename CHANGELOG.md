@@ -5,6 +5,9 @@
 ### **Breaking Changes**
 
 - The use of `None` or no argument for the method `get_converter_info` in the module `psdi_data_conversion.database` is now deprecated. The new method `get_all_converter_info` can be used for equivalent functionality
+- The arguments of the method `get_possible_conversions` in the module `psdi_data_conversion.database` have been changed such that prior positional-argument use will now break - the "converter" argument has been added at the beginning. This has been done to normalise its signature with other similar methods, and to make it more generic so it can now filter on whatever information is or isn't provided, e.g.:
+  - With only "in_format" and "out_format" supplied, will find possible converters
+  - With only "in_format" supplied, will find possible converters and output formats
 
 ### New and Changed Functionality
 
