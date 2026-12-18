@@ -507,6 +507,25 @@ def test_conversion_table(database: db.DataConversionDatabase, subtests):
             assert db.get_format_info(tc.FORMAT_CIF) in l_out_formats
 
 
+@pytest.mark.parametrize("in_format, out_format, l_supported_converters, l_unsupported_converters",
+                         ((tc.FORMAT_CIF, tc.FORMAT_PDB_0, (tc.CONV_OPEN_BABEL, tc.CONV_ATOMSK, tc.CONV_C2X), ()),
+                          (tc.FORMAT_ABINIT, None, (tc.CONV_OPEN_BABEL,), (tc.CONV_ATOMSK, tc.CONV_C2X)),
+                          (None, tc.FORMAT_ABI, (tc.CONV_C2X,), (tc.CONV_OPEN_BABEL, tc.CONV_ATOMSK))))
+def test_get_possible_converters(subtests, in_format, out_format, l_supported_converters, l_unsupported_converters):
+    """Test that the `get_possible_converters` method behaves as expected
+    """
+    l_converters = db.get_possible_converters(in_format=in_format, out_format=out_format)
+    l_converter_ids = [x.id for x in l_converters]
+
+    for supported_conv in l_supported_converters:
+        with subtests.test("supported converters are found as expected", conv=supported_conv):
+            assert supported_conv in l_converter_ids
+
+    for unsupported_conv in l_unsupported_converters:
+        with subtests.test("unsupported converters are not found as expected", conv=unsupported_conv):
+            assert unsupported_conv not in l_converter_ids
+
+
 def test_conversion_pathway_to_self():
     """Test that we get `None` for converting from one format to itself"""
     assert db.get_conversion_pathway(tc.FORMAT_CIF, tc.FORMAT_CIF) is None
