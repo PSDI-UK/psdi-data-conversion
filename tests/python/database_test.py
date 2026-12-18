@@ -342,14 +342,14 @@ def test_get_all_converter_info_specific_tests(subtests,
 
 @pytest.fixture(scope="module")
 def dll_converter_input_formats_from_support(dl_converter_info_from_support):
-    return {only: [db.get_possible_formats(converter_info)[0]
+    return {only: [set(db.get_possible_formats(converter_info)[0])
                    for converter_info in dl_converter_info_from_support[only]]
             for only in l_support_status}
 
 
 @pytest.fixture(scope="module")
 def dll_converter_output_formats_from_support(dl_converter_info_from_support):
-    return {only: [db.get_possible_formats(converter_info)[1]
+    return {only: [set(db.get_possible_formats(converter_info)[1])
                    for converter_info in dl_converter_info_from_support[only]]
             for only in l_support_status}
 
@@ -357,8 +357,8 @@ def dll_converter_output_formats_from_support(dl_converter_info_from_support):
 @pytest.fixture(scope="module")
 def dll_converter_formats_from_support(dll_converter_input_formats_from_support,
                                        dll_converter_output_formats_from_support):
-    return {only: [list(set(x).union(y)) for x, y in zip(dll_converter_input_formats_from_support[only],
-                                                         dll_converter_output_formats_from_support[only])]
+    return {only: [set(x).union(y) for x, y in zip(dll_converter_input_formats_from_support[only],
+                                                   dll_converter_output_formats_from_support[only])]
             for only in l_support_status}
 
 
@@ -515,15 +515,15 @@ def test_get_possible_converters(subtests, in_format, out_format, l_supported_co
     """Test that the `get_possible_converters` method behaves as expected
     """
     l_converters = db.get_possible_converters(in_format=in_format, out_format=out_format)
-    l_converter_ids = [x.id for x in l_converters]
+    s_converter_ids = {x.id for x in l_converters}
 
     for supported_conv in l_supported_converters:
         with subtests.test("supported converters are found as expected", conv=supported_conv):
-            assert supported_conv in l_converter_ids
+            assert supported_conv in s_converter_ids
 
     for unsupported_conv in l_unsupported_converters:
         with subtests.test("unsupported converters are not found as expected", conv=unsupported_conv):
-            assert unsupported_conv not in l_converter_ids
+            assert unsupported_conv not in s_converter_ids
 
 
 @pytest.mark.parametrize("in_format, converter, l_supported_out_formats, l_unsupported_out_formats",
@@ -536,15 +536,15 @@ def test_get_possible_out_formats(subtests, in_format, converter, l_supported_ou
     """Test that the `get_possible_out_formats` method behaves as expected
     """
     l_out_formats = db.get_possible_out_formats(in_format=in_format, converter=converter)
-    l_out_format_ids = [x.id for x in l_out_formats]
+    s_out_format_ids = {x.id for x in l_out_formats}
 
     for out_format in l_supported_out_formats:
         with subtests.test("supported output formats are found as expected", out_format=out_format):
-            assert out_format in l_out_format_ids
+            assert out_format in s_out_format_ids
 
     for out_format in l_unsupported_out_formats:
         with subtests.test("unsupported output formats are not found as expected", out_format=out_format):
-            assert out_format not in l_out_format_ids
+            assert out_format not in s_out_format_ids
 
 
 @pytest.mark.parametrize("out_format, converter, l_supported_in_formats, l_unsupported_in_formats",
@@ -558,15 +558,15 @@ def test_get_possible_in_formats(subtests, out_format, converter, l_supported_in
     """Test that the `get_possible_in_formats` method behaves as expected
     """
     l_in_formats = db.get_possible_in_formats(out_format=out_format, converter=converter)
-    l_in_format_ids = [x.id for x in l_in_formats]
+    s_in_format_ids = {x.id for x in l_in_formats}
 
     for in_format in l_supported_in_formats:
         with subtests.test("supported input formats are found as expected", out_format=in_format):
-            assert in_format in l_in_format_ids
+            assert in_format in s_in_format_ids
 
     for in_format in l_unsupported_in_formats:
         with subtests.test("unsupported input formats are not found as expected", out_format=in_format):
-            assert in_format not in l_in_format_ids
+            assert in_format not in s_in_format_ids
 
 
 def test_conversion_pathway_to_self():
