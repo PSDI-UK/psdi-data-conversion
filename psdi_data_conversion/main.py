@@ -496,7 +496,7 @@ class ConvertArgs:
 
     def _get_possible_converters(self, from_format_info: FormatInfo):
         """Get a list of all converters which can perform a conversion from `from_format` to `self.to_format`"""
-        l_possible_conversions = get_possible_conversions(from_format_info, self.to_format)
+        l_possible_conversions = get_possible_conversions(in_format=from_format_info, out_format=self.to_format)
         s_possible_converters = {x[0] for x in l_possible_conversions}
         return s_possible_converters
 
@@ -1147,7 +1147,7 @@ def detail_formats_and_possible_converters(from_format: str, to_format: str):
     detail_format(from_format, "in")
     detail_format(to_format, "out")
 
-    l_possible_conversions = get_possible_conversions(from_format, to_format)
+    l_possible_conversions = get_possible_conversions(in_format=from_format, out_format=to_format)
 
     # Check if no direct conversions are possible, and if formats are specified uniquely, recommend a chained conversion
     if len(l_possible_conversions) == 0:
@@ -1228,7 +1228,7 @@ def detail_possible_conversions(from_format: FormatInfo,
     """Prints out information on direct conversions between two formats"""
 
     if not l_possible_conversions:
-        l_possible_conversions = get_possible_conversions(from_format, to_format)
+        l_possible_conversions = get_possible_conversions(in_format=from_format, out_format=to_format)
 
     from_name = from_format.format_word()
     to_name = to_format.format_word()
@@ -1362,7 +1362,7 @@ def detail_pathways(args: ConvertArgs):
     to_format = get_format_info(args.to_format)
 
     # First, check if a direct conversion is possible
-    l_direct_conversions = get_possible_conversions(from_format, to_format)
+    l_direct_conversions = get_possible_conversions(in_format=from_format, out_format=to_format)
     if l_direct_conversions:
         print_header("Direct Conversion")
         detail_possible_conversions(from_format, to_format, l_direct_conversions)

@@ -494,7 +494,7 @@ def test_conversion_table(database: db.DataConversionDatabase, subtests):
         assert comp_prop_info.description == ""
 
     with subtests.test("Get possible conversion from database method for it"):
-        l_possible_conversions = db.get_possible_conversions("pdb", "cif")
+        l_possible_conversions = db.get_possible_conversions(in_format="pdb", out_format="cif")
         assert (db.get_converter_info(const.CONVERTER_OB), db.get_format_info("pdb", which=0),
                 db.get_format_info("cif", which=0)) in l_possible_conversions
 

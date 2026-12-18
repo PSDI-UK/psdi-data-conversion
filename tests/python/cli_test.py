@@ -601,7 +601,7 @@ def test_get_conversions(capsys, subtests):
     """
     in_format = "xyz-1"
     out_format = "inchi"
-    l_conversions = get_possible_conversions(in_format, out_format)
+    l_conversions = get_possible_conversions(in_format=in_format, out_format=out_format)
 
     run_with_arg_string(f"-l -f {in_format} -t {out_format}")
     captured = capsys.readouterr()

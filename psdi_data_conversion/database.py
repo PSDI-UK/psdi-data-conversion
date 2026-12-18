@@ -1433,6 +1433,10 @@ class ConversionsTable:
 
             setattr(self, f"{support_type}graph", graph)
 
+    @lru_cache(maxsize=None)
+    def _get_format_from_index(self, i: int):
+        return self.parent.get_format_info(self.d_uuids_from_indices[i])
+
     def _get_desired_graph(self, only: Literal["all"] | Literal["supported"] | Literal["registered"] = "registered"
                            ) -> ig.Graph:
         if only == "all":
@@ -1729,29 +1733,25 @@ class ConversionsTable:
             l_in_format_infos = self.parent.get_format_info(in_format, which="all")
         else:
             # Otherwise get a full list of all input formats
-            l_in_format_infos = self.parent.get_all_format_info(only=only, role="input")
+            l_in_format_infos = self.get_all_format_info(only=only, role="input")
+        l_in_indices = [self.d_indices_from_uuids[x.id] for x in l_in_format_infos]
 
         if out_format:
             # Similar for output format
             l_out_format_infos = self.parent.get_format_info(out_format, which="all")
         else:
-            l_out_format_infos = self.parent.get_all_format_info(only=only, role="output")
+            l_out_format_infos = self.get_all_format_info(only=only, role="output")
+        l_out_indices = [self.d_indices_from_uuids[x.id] for x in l_out_format_infos]
 
-        # Start a list of all possible conversions
-        l_possible_conversions = []
+        graph = self._get_desired_graph(only)
 
-        # Iterate over all possible combinations of input and output formats
-        for in_format_info, out_format_info in product(l_in_format_infos, l_out_format_infos):
+        d_select_kwargs = {"_source_in": l_in_indices,
+                           "_target_in": l_out_indices}
+        if converter_info:
+            d_select_kwargs[DB_NAME_KEY] = converter_info.name
+        l_edges = graph.es.select(**d_select_kwargs)
 
-            # Filter for converters which can perform this conversion
-            l_converter_names = self._get_possible_converters(in_format_info, out_format_info, only=only)
-
-            for converter_name in l_converter_names:
-                if not converter_info or converter_name == converter_info.name:
-                    l_possible_conversions.append(Conversion(self.parent.get_converter_info(converter_name),
-                                                             in_format_info, out_format_info))
-
-        return l_possible_conversions
+        return [self._format_conversion(x) for x in l_edges]
 
     def _get_l_paths(self,
                      in_format_info: FormatInfo,
@@ -1800,6 +1800,12 @@ class ConversionsTable:
         l_lowest_weight_paths = [x for x in l_paths if x.get_weight() == lowest_weight]
 
         return l_lowest_weight_paths
+
+    def _format_conversion(self, edge: ig.Edge):
+        """Format an edge into a `Conversion` object"""
+        return Conversion(self.parent.get_converter_info(edge[DB_NAME_KEY]),
+                          self.parent.get_format_info(self.d_uuids_from_indices[edge.source]),
+                          self.parent.get_format_info(self.d_uuids_from_indices[edge.target]))
 
     def _format_path(self,
                      raw_path,
@@ -2175,6 +2181,7 @@ class DataConversionDatabase:
     def _get_converter_list(self) -> str:
         return "\n".join([x.format_oneline() for x in self.l_unsorted_converter_info])
 
+    @lru_cache(maxsize=None)
     def get_converter_info(self, converter: str | int | UUID | ConverterInfo | None = None,
                            **kwargs) -> ConverterInfo:
         """Gets the information on converters or a given converter stored in the database
@@ -2286,6 +2293,7 @@ class DataConversionDatabase:
                         file_format: str | int | UUID | FormatInfo,
                         which: Literal["all"]) -> list[FormatInfo]: ...
 
+    @lru_cache(maxsize=None)
     def get_format_info(self,
                         file_format: str | int | UUID | FormatInfo,
                         which: int | Literal["all"] | None = None,
@@ -2840,8 +2848,8 @@ def disambiguate_formats(converter: str | int | UUID | ConverterInfo,
         out_format_name = f"{tc.MESSAGE}'{out_format}'{tc.OFF}"
 
     # Get all possible conversions, and see if we only have one for this converter
-    l_possible_conversions = [x for x in get_possible_conversions(in_format, out_format)
-                              if x[0] is converter_info]
+    l_possible_conversions = get_possible_conversions(converter=converter_info,
+                                                      in_format=in_format, out_format=out_format)
 
     if len(l_possible_conversions) == 1:
         return l_possible_conversions[0][1], l_possible_conversions[0][2]
