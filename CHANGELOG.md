@@ -12,6 +12,7 @@
 ### New and Changed Functionality
 
 - Added method `get_all_format_info` to the module `psdi_data_conversion.database`, which can be used to get a list of all formats, optionally filtered by support and role
+- Added methods `get_possible_converters`, `get_possible_out_formats`, and `get_possible_in_formats` to the module `psdi_data_conversion.database`, which can be used to get converters, input formats, and output formats possible for a direct conversion
 - The format and converter database will no longer be pruned by default
 
 ## v0.4.5
